@@ -1,0 +1,680 @@
+package app.surco;
+
+import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.text.method.PasswordTransformationMethod;
+import android.view.Gravity;
+import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Native PC pairing and download controls. All state transitions run on the UI thread.
+ *  PcClient transfers the audio and Engine installs and validates each file before ack. */
+final class NetworkViews {
+    private static final AtomicLong SEQUENCE = new AtomicLong();
+    private static final int FILL = -1, WRAP = -2;
+    private final MainActivity host;
+    private final Ui ui;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final SharedPreferences prefs;
+    private final LibrarySync sync;
+    private final Set<String> local = new HashSet<>(), saved = new HashSet<>();
+    private final HashMap<String,String> problems = new HashMap<>();
+    private String base, code, draft, link, job, status = "", issue = "", transfer = "";
+    private boolean connected, complete, paused, failed, destroyed, initialized, verifyingTransfer;
+    private long checkRequest, workRequest;
+    private int offset, listOffset;
+    private JSONObject summary;
+    private JSONArray items = new JSONArray();
+    private LinearLayout notice, progress;
+    private TextView action, repeat, animate, stats;
+    private TextView syncToggle, syncStatus, syncNow;
+    private SeekBar crossfade;
+    private TextView crossfadeValue;
+    private boolean adjustingCrossfade;
+    private EditText url;
+    private final Runnable poll = this::pollJob;
+    private final Runnable refresh = this::refreshConnection;
+
+    NetworkViews(MainActivity host) {
+        this.host = host;
+        ui = host.ui;
+        prefs = host.getSharedPreferences("surco_pc", 0);
+        sync = Engine.get(host).sync;
+        base = prefs.getString("base", "");
+        code = prefs.getString("code", "");
+        draft = link = prefs.getString("link", "");
+        job = prefs.getString("job", "");
+        paused = !link.isEmpty();
+    }
+
+    private int dp(float n) { return ui.dp(n); }
+    private void add(LinearLayout parent, View child, int top) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(FILL, WRAP);
+        lp.topMargin = dp(top);
+        parent.addView(child, lp);
+    }
+    private void flex(LinearLayout parent, View child) {
+        parent.addView(child, new LinearLayout.LayoutParams(0, WRAP, 1f));
+    }
+    private LinearLayout line() {
+        LinearLayout row = ui.row();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        return row;
+    }
+    private void bold(TextView v) { v.setTypeface(v.getTypeface(), Typeface.BOLD); }
+    private TextView hint(String message) {
+        TextView text = ui.label(message, 12);
+        text.setTextColor(ui.muted);
+        text.setLineSpacing(dp(1), 1.09f);
+        return text;
+    }
+    private LinearLayout page(String heading, String icon, String destination, String description) {
+        LinearLayout column = ui.column();
+        column.setPadding(0, dp(14), 0, dp(32));
+        LinearLayout row = line();
+        flex(row, ui.title(heading, 42));
+        row.addView(ui.icon(icon, description, () -> host.go(destination)), dp(44), dp(44));
+        add(column, row, 0);
+        return column;
+    }
+    private void caption(LinearLayout parent, String s) {
+        TextView title = ui.label(s, 12);
+        bold(title);
+        add(parent, title, 16);
+    }
+    private GradientDrawable outline(int color, int stroke, int radius) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setStroke(dp(1), stroke);
+        drawable.setCornerRadius(dp(radius));
+        return drawable;
+    }
+    private interface Changed { void change(String value); }
+    private EditText field(String name, String value, boolean password, Changed changed) {
+        EditText edit = new EditText(host);
+        edit.setSingleLine(true);
+        edit.setTextSize(13);
+        edit.setTypeface(Typeface.MONOSPACE);
+        edit.setTextColor(ui.ink);
+        edit.setHintTextColor(ui.muted);
+        edit.setHint(name);
+        edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS |
+                (password ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_URI));
+        edit.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        edit.setFilters(new InputFilter[]{new InputFilter.LengthFilter(password ? 128 : 4096)});
+        edit.setBackground(outline(ui.field, ui.outline, 11));
+        edit.setPadding(dp(12), dp(9), dp(12), dp(9));
+        edit.setMinHeight(dp(48));
+        edit.setText(value);
+        edit.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            public void afterTextChanged(Editable s) { changed.change(s.toString().trim()); }
+        });
+        return edit;
+    }
+    private void keyboardOff() {
+        View focus = host.getCurrentFocus();
+        if (focus != null) {
+            host.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(focus.getWindowToken(), 0);
+            focus.clearFocus();
+        }
+    }
+    private TextView option(LinearLayout parent, String icon, String label, Runnable tap) {
+        LinearLayout row = line();
+        row.setMinimumHeight(dp(52));
+        row.addView(ui.icon(icon, label, tap), dp(44), dp(44));
+        flex(row, ui.label(label, 13));
+        TextView value = ui.label("", 12);
+        bold(value);
+        row.addView(value);
+        row.setOnClickListener(v -> tap.run());
+        add(parent, row, 0);
+        add(parent, bar(), 0);
+        return value;
+    }
+    private View bar() {
+        View b = new View(host);
+        b.setBackgroundColor(ui.line);
+        b.setMinimumHeight(Math.max(1, dp(0.7f)));
+        return b;
+    }
+    private void crossfadeControl(LinearLayout page) {
+        LinearLayout header = line();
+        TextView label = ui.label("Crossfade", 13);
+        label.setTypeface(ui.bold);
+        flex(header, label);
+        crossfadeValue = ui.label("", 12);
+        crossfadeValue.setTypeface(ui.bold);
+        crossfadeValue.setBackground(ui.shape(ui.ink, 22, 0, 0));
+        crossfadeValue.setTextColor(ui.onInk);
+        crossfadeValue.setPadding(dp(10), dp(4), dp(10), dp(4));
+        header.addView(crossfadeValue);
+        add(page, header, 15);
+        add(page, hint("Superpone el final de una canción con el inicio de la siguiente al avanzar automáticamente."), 6);
+        LinearLayout row = line();
+        row.addView(hint("0 s"));
+        crossfade = new SeekBar(host);
+        crossfade.setMax(12);
+        crossfade.setContentDescription("Crossfade en segundos");
+        crossfade.setThumbTintList(ColorStateList.valueOf(ui.ink));
+        crossfade.setProgressTintList(ColorStateList.valueOf(ui.ink));
+        crossfade.setProgressBackgroundTintList(ColorStateList.valueOf(ui.outline));
+        row.addView(crossfade, new LinearLayout.LayoutParams(0, dp(48), 1));
+        row.addView(hint("12 s"));
+        add(page, row, 1);
+        add(page, bar(), 0);
+        adjustingCrossfade = false;
+        showCrossfade(0);
+        crossfade.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar, int seconds, boolean fromUser) {
+                showCrossfade(seconds);
+                // Keyboard and accessibility changes don't trigger the touch callbacks.
+                if (fromUser && !adjustingCrossfade) host.send("crossfade", "seconds", seconds);
+            }
+            public void onStartTrackingTouch(SeekBar bar) { adjustingCrossfade = true; }
+            public void onStopTrackingTouch(SeekBar bar) {
+                adjustingCrossfade = false;
+                host.send("crossfade", "seconds", bar.getProgress());
+            }
+        });
+    }
+    private void showCrossfade(int seconds) {
+        crossfadeValue.setText(seconds == 0 ? "Desactivado" : seconds + " s");
+    }
+    View settings(JSONObject state) {
+        LinearLayout page = page("Ajustes", "close", "back", "Cerrar ajustes");
+        add(page, ui.title("Tema", 30), 16);
+        add(page, ui.themeChoice(), 8);
+        add(page, ui.title("Conectar con la PC", 30), 20);
+        add(page, hint("En Surco para Windows activa la sincronización en Ajustes. Con ambos equipos en la misma red, copia aquí la dirección y la clave. También puedes usar Iniciar servidor.cmd en la PC."), 6);
+        caption(page, "Dirección de la PC");
+        EditText address = field("http://192.168.1.2:8787", base, false, s -> {
+            String server = s.replaceFirst("/+$", "");
+            if (!server.isEmpty()) {
+                if (!server.contains("://")) server = "http://" + server;
+                if (!server.matches(".*:[0-9]+$")) server += ":8787";
+            }
+            if (!base.equals(server)) {
+                base = server;
+                changedSettings();
+            }
+        });
+        add(page, address, 6);
+        caption(page, "Clave de conexión");
+        LinearLayout secret = line();
+        EditText key = field("Clave que muestra la PC", code, true, s -> {
+            if (!code.equals(s)) { code = s; changedSettings(); }
+        });
+        flex(secret, key);
+        secret.addView(ui.icon("eye", "Mostrar u ocultar la clave", () -> {
+            boolean hidden = key.getTransformationMethod() instanceof PasswordTransformationMethod;
+            key.setTransformationMethod(hidden ? null : PasswordTransformationMethod.getInstance());
+            key.setSelection(key.length());
+        }), dp(44), dp(44));
+        add(page, secret, 6);
+        key.setOnEditorActionListener((v, id, event) -> { connect(true); return true; });
+        card(page, true);
+        add(page, ui.button("Ir a descargas", true, () -> host.go("downloads")), 14);
+        add(page, hint("La conexión local usa HTTP sin cifrar. Usa solo una red privada de confianza."), 9);
+        add(page, ui.title("Sincronización", 30), 22);
+        add(page, hint("Comparte con la PC tus canciones, incluidas las importadas, tus favoritas, las letras y sus ajustes de tiempo. Se actualizan al abrir Surco y cada 15 segundos mientras la app esté visible."), 6);
+        syncToggle = option(page, "pc", "Sincronizar biblioteca", this::toggleSync);
+        syncStatus = hint("");
+        add(page, syncStatus, 9);
+        syncNow = ui.button("Sincronizar ahora", false, () -> {
+            keyboardOff();
+            sync.request();
+            drawSync();
+        });
+        add(page, syncNow, 12);
+        drawSync();
+        add(page, ui.title("Reproducción", 30), 22);
+        crossfadeControl(page);
+        repeat = option(page, "repeat", "Repetir", () -> host.send("repeat"));
+        animate = option(page, "disc", "Girar vinilo", () -> {
+            host.toggleMotion();
+            animate.setText(host.motion() ? "Sí" : "No");
+        });
+        add(page, ui.title("Biblioteca", 30), 22);
+        stats = ui.label("", 13);
+        add(page, stats, 9);
+        add(page, ui.button("Importar archivos Opus", false, () -> host.send("pick")), 14);
+        add(page, hint("Las canciones se guardan en este teléfono para escuchar sin conexión. Desinstalar Surco elimina sus copias."), 10);
+        TextView credit = hint("SURCO   1.6.0   /   RUST + OPUS");
+        credit.setGravity(Gravity.CENTER);
+        add(page, credit, 26);
+        if (state != null) update(state);
+        return page;
+    }
+    private void toggleSync() {
+        keyboardOff();
+        if (sync.enabled()) {
+            sync.enable(false);
+            drawSync();
+            return;
+        }
+        if (!configured()) {
+            host.toast("Escribe la dirección y la clave de la PC.");
+            return;
+        }
+        ui.dialog().setTitle("¿Compartir tu biblioteca?")
+                .setMessage("Surco enviará tus canciones, incluidos los archivos locales importados, tus favoritas, las letras y sus ajustes de tiempo a " + base
+                        + ". Descargará las canciones que falten en el teléfono.\n\nLos equipos con acceso al servidor podrán recibir esas copias. Desactivar la sincronización o quitar una canción del teléfono conserva las copias de los demás equipos.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Activar", (d, i) -> {
+                    sync.enable(true);
+                    drawSync();
+                }).show();
+    }
+    private void drawSync() {
+        if (syncToggle == null) return;
+        boolean enabled = sync.enabled();
+        syncToggle.setText(enabled ? "Sí" : "No");
+        syncStatus.setText(sync.status());
+        syncStatus.setVisibility(enabled && !sync.status().isEmpty() ? View.VISIBLE : View.GONE);
+        syncNow.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        syncNow.setEnabled(!sync.busy());
+        syncNow.setAlpha(sync.busy() ? 0.5f : 1f);
+    }
+    void onSync(JSONObject event) {
+        if (destroyed) return;
+        drawSync();
+        if (sync.enabled() && event.has("connected") && checkRequest == 0) {
+            connected = event.optBoolean("connected");
+            issue = connected ? "" : sync.status();
+            drawConnection();
+        }
+    }
+    View downloads() {
+        LinearLayout page = page("Descargas", "library", "library", "Biblioteca");
+        card(page, false);
+        caption(page, "Enlace de canción o playlist");
+        url = field("YouTube, YouTube Music o Spotify", draft, false, s -> draft = s);
+        url.setOnEditorActionListener((v, id, event) -> {
+            if (running() || paused) keyboardOff();
+            else start();
+            return true;
+        });
+        add(page, url, 7);
+        action = ui.button("Descargar en Opus", true, this::start);
+        add(page, action, 13);
+        add(page, hint("Para enlaces de Spotify, Surco busca en YouTube por título y artista. Pueden variar o faltar pistas. Descarga solo música que tengas permiso de guardar."), 10);
+        progress = ui.column();
+        add(page, progress, 8);
+        drawJob();
+        add(page, ui.button("Importar archivos Opus", false, () -> host.send("pick")), 15);
+        return page;
+    }
+    void update(JSONObject state) {
+        if (destroyed || state == null) return;
+        JSONArray songs = state.optJSONArray("tracks");
+        if (songs == null) return;
+        local.clear();
+        long size = 0;
+        for (int i = 0; i < songs.length(); i++) {
+            JSONObject t = songs.optJSONObject(i);
+            if (t == null) continue;
+            local.add(t.optString("id"));
+            size += t.optLong("bytes");
+        }
+        if (stats != null) {
+            stats.setText(String.format(Locale.getDefault(), "%d %s · %.1f MB", songs.length(),
+                    songs.length() == 1 ? "canción" : "canciones", size / 1048576.0));
+            int mode = state.optInt("repeat");
+            repeat.setText(mode == 2 ? "Una" : mode == 1 ? "Todas" : "No");
+            animate.setText(host.motion() ? "Sí" : "No");
+            if (!adjustingCrossfade) crossfade.setProgress(state.optInt("crossfade"));
+        }
+        if (!initialized) {
+            initialized = true;
+            if (paused && configured()) connect(true);
+        }
+    }
+
+    private boolean inSettings, resumeAfterCheck;
+    private boolean configured() { return !base.isEmpty() && !code.isEmpty(); }
+    private boolean running() { return !link.isEmpty() && !paused && !complete; }
+    private void card(LinearLayout page, boolean settings) {
+        inSettings = settings;
+        notice = ui.column();
+        GradientDrawable panel = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{ui.dark ? 0xff303238 : ui.field, ui.panel});
+        panel.setStroke(dp(1), ui.line);
+        panel.setCornerRadius(dp(14));
+        notice.setBackground(panel);
+        notice.setPadding(dp(14), dp(10), dp(14), dp(7));
+        add(page, notice, 16);
+        drawConnection();
+        if (configured() && !running()) connect(false);
+        main.removeCallbacks(refresh);
+        main.postDelayed(refresh, 30000);
+    }
+    private void refreshConnection() {
+        if (!destroyed && notice != null && notice.isAttachedToWindow()) {
+            if (notice.isShown() && configured() && connected && !running()) connect(false);
+            main.postDelayed(refresh, 30000);
+        }
+    }
+    private void drawConnection() {
+        if (notice == null) return;
+        notice.removeAllViews();
+        boolean busy = checkRequest != 0;
+        LinearLayout head = line();
+        View led = new View(host);
+        led.setBackground(outline(busy ? ui.warn : connected ? ui.good : ui.bad, 0x15000000, 6));
+        head.addView(led, dp(10), dp(10));
+        TextView status = ui.title(busy ? "Conectando…" : connected ? "PC conectada" : "Sin conexión", 26);
+        status.setPadding(dp(10), 0, 0, 0);
+        flex(head, status);
+        add(notice, head, 0);
+        String detail = !issue.isEmpty() ? issue : configured() ? base :
+                inSettings ? "Escribe los dos datos para conectar." : "Configura la dirección y la clave de la PC en Ajustes.";
+        add(notice, hint(detail), 6);
+        LinearLayout actions = line();
+        TextView retry = linkButton(!connected && issue.isEmpty() && inSettings ? "Conectar" : "Reintentar conexión", () -> connect(true));
+        retry.setEnabled(!busy);
+        flex(actions, retry);
+        if (!inSettings) actions.addView(linkButton("Ajustes", () -> host.go("settings")));
+        add(notice, actions, 2);
+    }
+    private TextView linkButton(String label, Runnable tap) {
+        TextView button = ui.label(label, 12);
+        bold(button);
+        button.setPaintFlags(button.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+        button.setMinHeight(dp(41));
+        button.setGravity(Gravity.CENTER_VERTICAL);
+        button.setOnClickListener(v -> tap.run());
+        return button;
+    }
+    private void changedSettings() {
+        // Sharing consent is specific to the selected PC and key.
+        if (sync.enabled()) {
+            sync.enable(false);
+            drawSync();
+            host.toast("Vuelve a activar la sincronización para compartir con esta PC.");
+        }
+        checkRequest = 0;
+        connected = resumeAfterCheck = false;
+        issue = "";
+        if (running()) pause("La conexión cambió. Vuelve a conectar para continuar.");
+        prefs.edit().putString("base", base).putString("code", code).apply();
+        drawConnection();
+    }
+    private void connect(boolean manual) {
+        if (manual) keyboardOff();
+        if (!configured()) {
+            if (manual) {
+                if (!inSettings) host.go("settings");
+                host.toast("Escribe la dirección y la clave de la PC.");
+            }
+            return;
+        }
+        if (manual && paused) resumeAfterCheck = true;
+        if (checkRequest != 0) return;
+        issue = "";
+        checkRequest = request("/health");
+        drawConnection();
+    }
+    private long request(String path) {
+        long id = SEQUENCE.incrementAndGet();
+        host.send("net", "req", id, "base", base, "key", code, "path", path, "url", link);
+        return id;
+    }
+    private void start() {
+        keyboardOff();
+        if (running() || paused) return;
+        if (draft.isEmpty()) { host.toast("Pega un enlace de YouTube o Spotify."); return; }
+        if (!configured()) { connect(true); return; }
+        forget();
+        link = draft;
+        paused = true;
+        status = "Comprobando la conexión…";
+        persist();
+        drawJob();
+        connect(true);
+    }
+    private void persist() {
+        prefs.edit().putString("link", link).putString("job", job).putString("jobBase", base).apply();
+    }
+    private void resume() {
+        if (!paused || link.isEmpty()) return;
+        paused = false;
+        if (!base.equals(prefs.getString("jobBase", ""))) job = "";
+        problems.clear();
+        saved.clear();
+        status = "Consultando el enlace…";
+        if (job.isEmpty()) workRequest = request("/jobs");
+        else pollJob();
+        drawJob();
+    }
+    private void pollJob() {
+        if (running() && !destroyed && workRequest == 0 && !job.isEmpty())
+            workRequest = request("/jobs/" + job);
+    }
+    private void pause(String explanation) {
+        main.removeCallbacks(poll);
+        workRequest = 0;
+        verifyingTransfer = false;
+        transfer = "";
+        status = explanation;
+        paused = true;
+        drawJob();
+    }
+    private void forget() {
+        main.removeCallbacks(poll);
+        workRequest = 0;
+        link = status = job = transfer = "";
+        paused = complete = resumeAfterCheck = failed = verifyingTransfer = false;
+        saved.clear();
+        problems.clear();
+        summary = null;
+        items = new JSONArray();
+        offset = listOffset = 0;
+        prefs.edit().remove("job").remove("link").remove("jobBase").apply();
+        drawJob();
+    }
+    void onNet(JSONObject event) {
+        if (destroyed) return;
+        long req = event.optLong("req", -1);
+        JSONObject data = event.optJSONObject("data");
+        String err = event.optString("error", "");
+        if (data == null && err.isEmpty()) err = "Respuesta incompleta de la PC.";
+        if (req == checkRequest && req > 0) {
+            checkRequest = 0;
+            connected = err.isEmpty() && data.optBoolean("ok") && "Surco".equals(data.optString("name"));
+            issue = connected ? "" : err.isEmpty() ? "Servidor incompatible." : err;
+            boolean retry = resumeAfterCheck;
+            resumeAfterCheck = false;
+            drawConnection();
+            if (connected && sync.enabled() && !sync.busy()) sync.request();
+            if (!connected && retry) pause(issue);
+            if (connected && retry) resume();
+            return;
+        }
+        if (req != workRequest || !running() || req <= 0) return;
+        workRequest = 0;
+        if (verifyingTransfer) {
+            verifyingTransfer = false;
+            if (err.isEmpty() && data.optBoolean("ok") && "Surco".equals(data.optString("name"))) {
+                advance();
+            } else {
+                issue = err.isEmpty() ? "Servidor incompatible." : err;
+                connected = false;
+                drawConnection();
+                pause(issue);
+            }
+            return;
+        }
+        if (!transfer.isEmpty()) {
+            String id = transfer;
+            transfer = "";
+            if (err.isEmpty()) saved.add(id);
+            else {
+                // A failed audio request can mean either a lost network or one unavailable file.
+                problems.put(id, err);
+                verifyingTransfer = true;
+                workRequest = request("/health");
+                return;
+            }
+            advance();
+            return;
+        }
+        if (!err.isEmpty()) {
+            if (err.contains("enlace") || err.contains("inválid") || err.contains("disponible")) {
+                failed = true;
+                finish(err);
+            } else {
+                issue = err;
+                connected = false;
+                drawConnection();
+                pause(err);
+            }
+            return;
+        }
+        if (job.isEmpty()) {
+            job = data.optString("id");
+            if (job.isEmpty()) {
+                failed = true;
+                finish("El servidor no devolvió una tarea.");
+                return;
+            }
+            persist();
+            pollJob();
+            return;
+        }
+        summary = data;
+        status = data.optString("message", "Preparando audio…");
+        items = data.optJSONArray("items");
+        if (items == null) items = new JSONArray();
+        offset = 0;
+        advance();
+    }
+    private void advance() {
+        boolean itemErrors = false;
+        while (offset < items.length()) {
+            JSONObject t = items.optJSONObject(offset++);
+            if (t == null) continue;
+            String id = t.optString("id");
+            if (!"ready".equals(t.optString("status")) || problems.containsKey(id)) continue;
+            if (local.contains(id)) saved.add(id);
+            if (saved.contains(id)) continue;
+            transfer = id;
+            workRequest = request("/audio/" + id);
+            drawJob();
+            return;
+        }
+        String state = summary.optString("status");
+        if ("done".equals(state) || "error".equals(state)) {
+            for (int i = 0; i < items.length(); ++i) {
+                JSONObject t = items.optJSONObject(i);
+                if (t != null && "error".equals(t.optString("status"))) itemErrors = true;
+            }
+            failed = itemErrors || !problems.isEmpty() || "error".equals(state) || saved.isEmpty();
+            finish(status);
+        } else {
+            drawJob();
+            main.postDelayed(poll, 1800);
+        }
+    }
+    private void finish(String message) {
+        complete = true;
+        paused = false;
+        status = message;
+        prefs.edit().remove("job").remove("link").remove("jobBase").apply();
+        drawJob();
+        host.toast(failed ? "Revisa el resumen de descargas." : "Música guardada en el teléfono.");
+    }
+    private void playSession() {
+        JSONArray ids = new JSONArray();
+        for (int i = 0; i < items.length(); ++i) {
+            JSONObject t = items.optJSONObject(i);
+            if (t != null && saved.contains(t.optString("id"))) ids.put(t.optString("id"));
+        }
+        host.send("session", "ids", ids);
+        host.go("player");
+    }
+    private void drawJob() {
+        if (progress == null) return;
+        action.setEnabled(link.isEmpty() || complete);
+        action.setAlpha(action.isEnabled() ? 1f : 0.5f);
+        progress.removeAllViews();
+        if (link.isEmpty()) return;
+        int total = summary == null ? 0 : Math.max(summary.optInt("total"), items.length());
+        String title = paused ? "En pausa" : !complete ? "Descargando" : failed ? "Con incidencias" : "Descarga completa";
+        LinearLayout row = line();
+        flex(row, ui.title(title, 27));
+        row.addView(ui.label(saved.size() + " / " + (total > 0 ? total : "…"), 12));
+        add(progress, row, 8);
+        ProgressBar bar = new ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setIndeterminate(total == 0 && !complete && !paused);
+        bar.setMax(Math.max(1, total));
+        bar.setProgress(saved.size());
+        bar.setProgressTintList(ColorStateList.valueOf(ui.ink));
+        bar.setIndeterminateTintList(ColorStateList.valueOf(ui.ink));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(ui.line));
+        add(progress, bar, 6);
+        add(progress, hint(status), 6);
+        if (paused) add(progress, ui.button("Reanudar descarga", false, () -> connect(true)), 10);
+        if (complete && failed) add(progress, ui.button("Reintentar descarga", false, () -> {
+            url.setText(link);
+            start();
+        }), 10);
+        if (complete && saved.size() > 1)
+            add(progress, ui.button("Reproducir en orden de la lista", true, this::playSession), 10);
+        if (complete && !saved.isEmpty())
+            add(progress, ui.button("Ver canciones descargadas", false, host::showDownloads), 10);
+        add(progress, ui.button(complete ? "Cerrar resumen" : "Detener transferencias al móvil", false, this::forget), 10);
+        // Bound view creation even when the server reports thousands of tracks.
+        int end = Math.min(listOffset + 15, items.length());
+        if (items.length() > 15) {
+            LinearLayout controls = line();
+            if (listOffset > 0) controls.addView(linkButton("Anterior", () -> {listOffset -= 15; drawJob();}));
+            TextView range = ui.label((listOffset+1) + "–" + end, 12);
+            range.setGravity(Gravity.CENTER);
+            flex(controls, range);
+            if (end < items.length()) controls.addView(linkButton("Siguiente", () -> {listOffset += 15; drawJob();}));
+            add(progress, controls, 10);
+        }
+        for (int i = listOffset; i < end; i++) {
+            JSONObject t = items.optJSONObject(i);
+            if (t == null) continue;
+            String id = t.optString("id");
+            TextView text = ui.label((i+1) + ". " + t.optString("title","Pista"), 12);
+            bold(text);
+            add(progress, text, 12);
+            String message = t.optString("message");
+            if (message.isEmpty()) message = t.optString("artist", "En cola");
+            if (problems.containsKey(id)) message = problems.get(id);
+            if (saved.contains(id)) message = "Guardada · " + t.optString("artist");
+            if (id.equals(transfer)) message = "Copiando al teléfono…";
+            add(progress, hint(message), 3);
+            add(progress, bar(), 8);
+        }
+    }
+    void destroy() {
+        destroyed = true;
+        main.removeCallbacksAndMessages(null);
+    }
+}

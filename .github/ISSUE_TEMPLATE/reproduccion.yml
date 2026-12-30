@@ -1,0 +1,45 @@
+name: Fallo de reproducción
+description: Audio, controles o letra fuera de tiempo
+title: "[Reproducción] "
+body:
+  - type: markdown
+    attributes:
+      value: Omite direcciones, códigos, permisos de reproducción y archivos personales.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Plataforma
+      options:
+        - LG webOS TV
+        - Windows
+        - Android
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versión de Surco, versión del sistema y modelo
+      placeholder: "Surco 1.6.1, webOS TV 6, servidor 1.6.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Pistas afectadas
+      options:
+        - Solo música compartida
+        - Solo pistas locales
+        - Solo pistas de muestra
+        - Todas las pistas
+        - Una canción concreta
+  - type: textarea
+    id: repro
+    attributes:
+      label: Pasos para reproducir el problema
+      description: Indica si sucede también al abrir Marea baja y qué mensaje aparece.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado

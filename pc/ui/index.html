@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#151619">
+<title>Surco</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pc.css">
+<script src="icons.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="brand" data-go="library" title="Biblioteca" aria-label="Surco, biblioteca"><i data-icon="disc"></i>SURCO</button>
+    <label id="searchBox"><i data-icon="search"></i><input id="search" type="search" maxlength="160" placeholder="Buscar canción, artista o álbum" autocomplete="off" aria-label="Buscar canción, artista o álbum"><kbd>Ctrl F</kbd></label>
+    <nav>
+      <button class="navBtn" data-go="library" title="Todas las canciones"><i data-icon="library"></i>Biblioteca</button>
+      <button class="navBtn" data-go="downloads" title="Descargar música"><i data-icon="download"></i>Descargas<i id="busy" hidden></i></button>
+      <button class="icon" data-go="settings" aria-label="Ajustes" title="Ajustes" data-icon="settings"></button>
+      <div class="windowTools" role="group" aria-label="Vista">
+        <button class="icon" id="panelToggle" aria-controls="right" aria-expanded="true" aria-keyshortcuts="B" aria-label="Ocultar biblioteca"></button>
+        <button class="icon" id="fullscreenToggle" aria-pressed="false" aria-keyshortcuts="F11" aria-label="Pantalla completa"></button>
+      </div>
+    </nav>
+  </header>
+  <main>
+    <section id="player" class="screen">
+      <div id="stage">
+        <button id="deck" data-act="toggle" aria-label="Reproducir">
+          <svg viewBox="0 0 470 385" aria-hidden="true" id="turntable">
+            <defs>
+              <linearGradient id="aluminum" x2=".93" y2=".48">
+                <stop stop-color="#f1f1f1"/><stop offset=".24" stop-color="#b5b5b5"/><stop offset=".44" stop-color="#a3a3a3"/><stop offset=".76" stop-color="#b6b6b6"/><stop offset="1" stop-color="#838383"/>
+              </linearGradient>
+              <linearGradient id="edge" x2=".8" y2=".66">
+                <stop stop-color="#858585"/><stop offset=".19" stop-color="#fbfbfb"/><stop offset=".51" stop-color="#5b5b5b"/><stop offset=".78" stop-color="#171717"/><stop offset="1" stop-color="#555"/>
+              </linearGradient>
+              <linearGradient id="steel">
+                <stop stop-color="#515151"/><stop offset=".15" stop-color="#f9f9f9"/><stop offset=".31" stop-color="#d5d5d5"/><stop offset=".61" stop-color="#727272"/><stop offset=".87" stop-color="#484848"/><stop offset="1" stop-color="#dedede"/>
+              </linearGradient>
+              <linearGradient id="knob" x1=".18" y1=".1" x2=".81" y2=".9">
+                <stop stop-color="#666"/><stop offset=".23" stop-color="#f9f9f9"/><stop offset=".46" stop-color="#d9d9d9"/><stop offset=".84" stop-color="#828282"/><stop offset="1" stop-color="#eee"/>
+              </linearGradient>
+              <linearGradient id="black" x2=".6" y2="1">
+                <stop stop-color="#282828"/><stop offset=".47" stop-color="#111"/><stop offset="1" stop-color="#202020"/>
+              </linearGradient>
+              <linearGradient id="label" x2="0" y2="1"><stop offset="50%" stop-color="#aaa9a7"/><stop offset="50%" stop-color="#f6f2e9"/></linearGradient>
+              <radialGradient id="cone"><stop stop-color="#242424"/><stop offset=".75" stop-color="#ededed"/><stop offset=".91" stop-color="#606060"/><stop offset="1" stop-color="#131313"/></radialGradient>
+              <radialGradient id="led"><stop stop-color="#ff1919" stop-opacity=".95"/><stop offset="1" stop-color="#cf1010" stop-opacity="0"/></radialGradient>
+              <pattern id="vents" width="6" height="6" patternUnits="userSpaceOnUse"><rect x="1" y="1" width="4.2" height="4.2" rx=".7" fill="#111"/></pattern>
+              <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".86" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter>
+              <g id="screw"><circle r="6" cy="1" fill="#eee" opacity=".65"/><circle r="5.5" fill="url(#cone)"/><circle r="2.5" fill="#606060"/><path d="M-2 1.5 2-1.5" stroke="#222"/></g>
+              <g id="dial"><circle cy="1" r="17" fill="#333"/><circle r="16" fill="#101010"/><circle r="14" fill="url(#knob)" stroke="#646464"/><circle r="12.6" fill="none" stroke="#fff" opacity=".5"/></g>
+            </defs>
+            <rect x="1" y="1" width="468" height="383" rx="26" fill="url(#edge)"/>
+            <rect x="4" y="4" width="462" height="377" rx="23" fill="url(#aluminum)" stroke="#fff" stroke-opacity=".4"/>
+            <rect x="6" y="6" width="458" height="373" rx="22" fill="#888" opacity=".15" filter="url(#grain)"/>
+            <g fill="none" stroke="#565656" opacity=".55" stroke-width="1.7">
+              <circle cx="158" cy="11" r="3"/><circle cx="312" cy="11" r="3"/>
+              <circle cx="158" cy="374" r="3"/><circle cx="312" cy="374" r="3"/>
+              <circle cx="12" cy="194" r="3"/><circle cx="458" cy="194" r="3"/>
+            </g>
+            <use href="#screw" x="22" y="22"/><use href="#screw" x="448" y="22"/><use href="#screw" x="22" y="362"/><use href="#screw" x="448" y="362"/>
+            <circle cx="199" cy="192" r="174" fill="#dedede" stroke="#bdbdbd" stroke-width="2.5"/>
+            <g transform="translate(199 192)">
+              <circle r="171" fill="#171717" stroke="#434343" stroke-width="1.7"/>
+              <g id="rotor">
+                <g fill="none" stroke-width="2.4">
+                  <circle r="168.4" stroke="#aaa" stroke-dasharray="2 2.1"/>
+                  <circle r="164.9" stroke="#e5e5e5" stroke-dasharray="2.4 2.5"/>
+                  <circle r="161.2" stroke="#aaa" stroke-dasharray="2 2.8"/>
+                  <circle r="157.7" stroke="#777" stroke-dasharray="1.8 3"/>
+                </g>
+                <circle r="154" fill="url(#black)" stroke="#0b0b0b" stroke-width="3"/>
+                <g id="grooves" fill="none"></g>
+                <circle r="55" fill="#101010"/>
+                <circle r="51.5" fill="url(#label)"/>
+                <g font-family="Mono,monospace" text-anchor="middle" font-weight="700">
+                  <text fill="#fff" opacity=".9" y="-20" font-size="9" letter-spacing="1.8">SURCO</text>
+                  <text fill="#545454" y="25" font-size="8" id="recordLabel">33⅓ RPM</text>
+                </g>
+              </g>
+              <circle r="5" fill="#aaa"/><circle r="4.2" fill="url(#knob)"/>
+            </g>
+            <use href="#dial" x="57" y="327"/>
+            <ellipse id="lamp" cx="82" cy="307" rx="7" ry="18" transform="rotate(-44 82 307)" fill="url(#led)"/>
+            <g transform="translate(412 220)">
+              <rect x="-2" y="-48" width="5" height="79" rx="2" fill="#707070" stroke="#eee"/>
+              <g id="ticks" stroke="#eee" stroke-width=".9"></g>
+              <rect x="-7" width="15" height="16" rx="2" fill="url(#steel)" stroke="#777"/>
+              <path d="M-6 7H7" stroke="#fff"/>
+            </g>
+            <use href="#dial" x="413" y="286"/>
+            <g transform="translate(413 329)"><rect x="-9" y="-14" width="18" height="28" rx="2" fill="url(#steel)"/><rect x="-7" y="-12" width="14" height="23" rx="1" fill="#1a1a1f"/><rect x="-5" y="-10" width="10" height="5" fill="#afa4aa"/><rect x="-4" y="-3" width="8" height="11" fill="#4d4d53"/></g>
+            <g transform="translate(390 89)">
+              <circle r="44" cy="1" fill="#191919"/><circle r="40" fill="url(#knob)"/><circle r="33" fill="#ccc" stroke="#333" stroke-width="2"/><circle r="27" fill="url(#aluminum)"/>
+              <g id="arm">
+                <path d="M17-62 0 0 Q-11 53-11 103 Q-11 132 -37 157" fill="none" stroke="#090909" stroke-width="10"/>
+                <path d="M-3 13 Q-14 64-14 104 Q-14 132-35 152" fill="none" stroke="#707070" opacity=".44" stroke-width="1.6"/>
+                <g transform="rotate(16)"><rect x="-7" y="-71" width="14" height="13" rx="2"/><rect x="-17" y="-65" width="34" height="25" rx="3" fill="url(#steel)"/><rect x="-18" y="-44" width="36" height="4" rx="1" fill="url(#knob)"/></g>
+                <g transform="translate(-33 153) rotate(39)">
+                  <rect x="-8" y="-4" width="16" height="28" rx="2" fill="url(#steel)"/>
+                  <rect x="-13" y="16" width="26" height="47" rx="3" fill="url(#knob)" stroke="#555"/>
+                  <rect x="-10.5" y="19" width="21" height="36" fill="url(#vents)"/>
+                  <path d="M10 49H29" stroke="url(#knob)" stroke-width="6"/><path d="M9 48H29" stroke="#ddd" stroke-width="4"/>
+                  <rect x="-6" y="63" width="12" height="3" rx="1"/>
+                </g>
+              </g>
+              <circle r="17" fill="#333"/><circle r="15" stroke="white" stroke-width="2" fill="url(#knob)"/>
+              <g transform="translate(36 15) scale(.73)"><use href="#dial"/></g>
+            </g>
+          </svg>
+        </button>
+        <section id="lyrics" aria-label="Letra de la canción" hidden>
+          <div class="lyricHead">
+            <span id="lyricSource" role="status" hidden></span>
+            <button id="lyricFollow" hidden><i data-icon="levels"></i>Seguir</button>
+            <button id="lyricChange" hidden>Cambiar</button>
+            <button id="lyricEdit" class="icon" aria-label="Ajustes de letra" aria-expanded="false" aria-controls="lyricSource lyricChange lyricTiming" title="Ajustes de letra" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <path d="M3 6h3m6 0h9M3 12h9m6 0h3M3 18h3m6 0h9"/>
+                <circle cx="9" cy="6" r="2.5"/><circle cx="15" cy="12" r="2.5"/><circle cx="9" cy="18" r="2.5"/>
+              </svg>
+            </button>
+            <button id="lyricClose" class="icon" data-icon="close" aria-label="Volver al vinilo"></button>
+          </div>
+          <div id="lyricOptions">
+            <h2 id="lyricStatus" role="status"></h2>
+            <div id="lyricChoices">
+              <p id="lyricPrivacy">Si buscas en LRCLIB, Surco enviará el título y el artista.</p>
+              <button id="lyricSearch" class="btn primary"><i data-icon="search"></i>Buscar en LRCLIB</button>
+              <button id="lyricPick" class="btn"><i data-icon="folder"></i>Abrir .lrc o .txt</button>
+            </div>
+          </div>
+          <div id="lyricLines" hidden></div>
+          <div id="lyricTiming" hidden>
+            <span>Sincronía</span>
+            <div role="group" aria-label="Ajustar la letra">
+              <button id="lyricEarlier" aria-label="Mostrar la letra 0,5 s antes">−</button>
+              <button id="lyricOffset" aria-label="Restablecer el ajuste de la letra">0,0 s</button>
+              <button id="lyricLater" aria-label="Mostrar la letra 0,5 s después">+</button>
+            </div>
+          </div>
+        </section>
+        <div class="track-meta">
+          <div class="line"><h1 id="title"></h1><button class="icon" id="like" data-act="favorite" aria-label="Marcar como favorita" data-icon="heart"></button></div>
+          <div class="line"><span id="artist"></span>
+            <button id="queue" data-go="queueList" aria-label="Cola de reproducción" title="Ver cola de reproducción"><i data-icon="queue"></i><span id="ordinal"></span></button>
+          </div>
+        </div>
+        <div class="timeline">
+          <time id="elapsed">0:00</time>
+          <label class="wave"><div id="bars"></div><input id="seek" type="range" min="0" max="1" value="0" aria-label="Posición de reproducción"></label>
+          <time id="duration">0:00</time>
+        </div>
+      </div>
+    </section>
+
+
+    <div id="right">
+    <section class="screen page" id="library">
+      <div class="line"><h1>Canciones</h1>
+        <button class="btn primary" data-act="pick" title="Importar archivos Opus (Ctrl + O)"><i data-icon="folder"></i>Importar</button>
+      </div>
+      <div class="toolbar">
+        <div id="filter" role="group" aria-label="Filtrar biblioteca">
+          <button data-filter="all">Todas</button><button data-filter="favorites">Favoritas</button>
+          <button data-filter="downloads">Descargadas</button><button data-filter="local">Locales</button>
+        </div>
+        <label class="sortBox" title="Ordenar canciones"><i data-icon="sort"></i><select id="sort" aria-label="Ordenar por"><option value="recent">Más recientes</option><option value="old">Más antiguas</option><option value="title">Título A–Z</option><option value="artist">Artista A–Z</option><option value="long">Mayor duración</option><option value="short">Menor duración</option></select><i data-icon="down"></i></label>
+      </div>
+      <div class="list-caption"><span id="count"></span><button data-act="playAll" id="playAll"><i data-icon="play"></i>Reproducir todo</button></div>
+      <div id="listing">
+        <div id="songs"></div>
+        <div id="empty" hidden><i data-icon="disc"></i><h2>Sin canciones</h2><p id="emptyHint"></p><button class="btn" id="emptyAction"></button></div>
+      </div>
+      <button class="dropzone" data-act="pick"><i data-icon="folder"></i>Arrastra archivos Opus aquí o elige archivos</button>
+    </section>
+    <section class="screen page" id="queueList" hidden>
+      <div class="line"><h1>Cola de reproducción</h1><button class="icon" data-act="closePanel" aria-label="Cerrar cola" data-icon="close"></button></div>
+      <div id="queueSongs"></div>
+    </section>
+    <section class="screen page" id="downloads" hidden>
+      <div class="line"><h1>Descargas</h1><button class="icon" data-act="closePanel" data-icon="close" aria-label="Cerrar descargas"></button></div>
+      <div class="connection"></div>
+      <label class="caption" for="url">Enlace de canción o playlist</label>
+      <input class="field" type="url" id="url" maxlength="2048" placeholder="YouTube, YouTube Music o Spotify" autocomplete="off" spellcheck="false" enterkeyhint="done">
+      <button class="btn primary" data-act="download" id="download"><i data-icon="download"></i>Descargar en Opus</button>
+      <p class="hint">Para enlaces de Spotify, Surco busca en YouTube por título y artista. Pueden variar o faltar pistas. Descarga solo música que tengas permiso de guardar.</p>
+      <div id="job" hidden aria-live="polite"></div>
+      <button class="btn" id="savedSongs" data-act="downloaded"><i data-icon="library"></i>Ver música descargada</button>
+    </section>
+
+    <section class="screen page" id="settings" hidden>
+      <div class="line"><h1>Ajustes</h1><button class="icon" data-act="back" aria-label="Cerrar ajustes" data-icon="close"></button></div>
+      <div class="line appearance"><h2>Tema</h2>
+        <div class="themes" role="group" aria-label="Tema de Surco">
+          <button data-theme="light">Claro</button>
+          <button data-theme="dark">Oscuro</button>
+          <button data-theme="system">Sistema</button>
+        </div>
+      </div>
+      <h2>Sincronización con Android y TV</h2>
+      <p class="hint">Comparte canciones, favoritas, letras y sus ajustes de tiempo. Usa solo una red privada de confianza. La conexión local funciona por HTTP sin cifrar.</p>
+      <button class="setting" id="linkToggle" data-act="linkToggle" role="switch" aria-checked="false"><i data-icon="pc"></i>Sincronizar biblioteca <b id="switchState">No</b><span class="switch"></span></button>
+      <div id="sharing" hidden>
+        <div class="line syncLine"><span><i class="light" id="syncLight"></i><strong id="syncState" role="status"></strong></span>
+          <button data-act="syncNow" id="syncNow"><i data-icon="retry"></i>Sincronizar ahora</button>
+        </div>
+        <div id="pair" hidden>
+          <div class="pairLine"><span>Dirección de la PC</span><code id="syncAddress"></code></div>
+          <div class="pairLine"><span>Clave de conexión</span><code id="syncCode"></code><button data-act="revealCode" class="icon" data-icon="eye" title="Mostrar u ocultar la clave" aria-label="Mostrar u ocultar la clave"></button></div>
+          <p class="hint">En la misma red, introduce estos datos en <b>Vincular PC</b> en tu LG o en <b>Ajustes</b> en Android. En Android activa también <b>Sincronizar biblioteca</b>.</p>
+          <p class="hint" id="external" hidden>Estás usando el servidor independiente. Al desactivar esta opción, el servidor seguirá abierto hasta que lo cierres.</p>
+        </div>
+      </div>
+      <h2>Descargas de esta PC</h2>
+      <div class="connection"></div>
+      <p class="hint">Este servicio privado gestiona tus descargas aunque la sincronización esté desactivada.</p>
+      <h2>Reproducción</h2>
+      <div class="fadeControl">
+        <label for="crossfade"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 6c10 0 10 12 20 12M2 18c10 0 10-12 20-12"/></svg>Crossfade <output id="fadeValue" for="crossfade"></output></label>
+        <p class="hint" id="fadeHint">Mezcla el final de una canción con el inicio de la siguiente.</p>
+        <input id="crossfade" type="range" min="0" max="12" step="1" value="0" aria-describedby="fadeHint">
+        <div class="fadeScale" aria-hidden="true"><span>0 s</span><span>3 s</span><span>6 s</span><span>9 s</span><span>12 s</span></div>
+      </div>
+      <button class="setting" data-act="repeat"><i data-icon="repeat"></i>Repetir <b id="repeat"></b></button>
+      <button class="setting" data-act="motion"><i data-icon="disc"></i>Girar vinilo <b id="motion"></b></button>
+      <h2>Biblioteca</h2>
+      <div class="setting"><i data-icon="storage"></i><span id="stats"></span></div>
+      <button class="btn" data-act="openLibrary"><i data-icon="folder"></i>Abrir carpeta de música</button>
+      <p class="hint">Las canciones se guardan en esta PC. Puedes escucharlas sin conexión.</p>
+      <h2>Atajos de teclado</h2>
+      <div class="keys"><span>Pausa o reproducción</span><kbd>Espacio</kbd>
+      <span>Anterior y siguiente</span><kbd>Ctrl + ← / →</kbd>
+      <span>Retroceder o avanzar 5 segundos</span><kbd>← / →</kbd>
+      <span>Volumen</span><kbd>↑ / ↓</kbd>
+      <span>Silenciar</span><kbd>M</kbd>
+      <span>Mostrar u ocultar la letra</span><kbd>L</kbd>
+      <span>Mostrar u ocultar la biblioteca</span><kbd>B</kbd>
+      <span>Pantalla completa</span><kbd>F11</kbd>
+      <span>Salir de pantalla completa</span><kbd>Esc</kbd>
+      <span>Importar música</span><kbd>Ctrl + O</kbd>
+      <span>Buscar</span><kbd>Ctrl + F</kbd></div>
+      <p class="credits">SURCO &nbsp; 1.6.1 &nbsp; / &nbsp; RUST + OPUS</p>
+    </section>
+    </div>
+  </main>
+  <footer id="mini">
+    <div id="progress"></div>
+    <button class="current" data-act="info" aria-label="Detalles de la canción actual"><img id="miniArt" alt=""><span><strong id="miniTitle"></strong><small id="miniArtist"></small></span></button>
+    <div class="transport" role="group" aria-label="Controles de reproducción">
+      <button class="icon" id="cycle" data-act="repeat" data-icon="repeat" aria-label="Repetir"></button>
+      <button class="icon" data-act="prev" data-icon="prev" aria-label="Anterior"></button>
+      <button class="icon play" data-act="toggle" data-icon="play" aria-label="Reproducir"></button>
+      <button class="icon" data-act="next" data-icon="next" aria-label="Siguiente"></button>
+      <button class="icon" id="shuffle" data-act="shuffle" data-icon="shuffle" aria-label="Aleatorio"></button>
+    </div>
+    <div class="volume">
+      <button class="icon" id="lyricToggle" aria-controls="lyrics" aria-pressed="false" aria-keyshortcuts="L" aria-label="Mostrar letra" title="Mostrar letra (L)" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 4zM7 8h10M7 12h6"/>
+        </svg>
+      </button>
+      <button class="icon" data-act="mute" id="mute" aria-label="Silenciar"></button>
+      <input id="volume" type="range" min="0" max="100" step="1" aria-label="Volumen de Surco">
+      <output for="volume" id="volPct"></output>
+      <button class="icon" data-go="queueList" data-icon="queue" title="Cola de reproducción" aria-label="Cola de reproducción"></button>
+    </div>
+  </footer>
+  <div hidden id="drag"><i data-icon="folder"></i>Suelta tu música para importarla</div>
+  <div id="modal" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
+  <div role="status" id="toast" hidden></div>
+</div>
+</body>
+</html>

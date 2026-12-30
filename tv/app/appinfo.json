@@ -1,0 +1,16 @@
+{
+  "id": "app.surco.tv",
+  "version": "1.6.1",
+  "vendor": "Surco",
+  "type": "web",
+  "main": "index.html",
+  "title": "Surco",
+  "appDescription": "Tu música y tus letras en el televisor",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "iconColor": "#1b1c20",
+  "bgColor": "#17181b",
+  "requiredACG": [],
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}

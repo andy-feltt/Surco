@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launch window uses the same charcoal background as the initial theme. -->
+    <style name="SurcoTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#151619</item>
+        <item name="android:navigationBarColor">#151619</item>
+        <item name="android:windowBackground">#151619</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#f2f1ed</item>
+        <item name="android:alertDialogTheme">@style/SurcoDialog</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+    <style name="SurcoLightTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#e7e7e7</item>
+        <item name="android:navigationBarColor">#e7e7e7</item>
+        <item name="android:windowBackground">#e7e7e7</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">#343434</item>
+        <item name="android:alertDialogTheme">@style/SurcoLightDialog</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+    <style name="SurcoDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#f2f1ed</item>
+        <item name="android:colorBackgroundFloating">#25272c</item>
+        <item name="android:textColorPrimary">#f2f1ed</item>
+        <item name="android:textColorSecondary">#bfc1c8</item>
+    </style>
+    <style name="SurcoLightDialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#212121</item>
+        <item name="android:colorBackgroundFloating">#f7f7f7</item>
+        <item name="android:textColorPrimary">#0b0b0b</item>
+        <item name="android:textColorSecondary">#444444</item>
+    </style>
+</resources>
