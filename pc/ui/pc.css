@@ -369,3 +369,87 @@ body.reading .windowTools .icon{width:36px;height:36px}
 body.reading .windowTools svg{width:20px;height:20px}
 @media(prefers-reduced-motion:reduce){button.verse{transition:none}}
 
+/* El modo flotante reutiliza la barra y su reloj de reproducción. */
+.floatTools,.floatTimeline{display:none}
+body.floating #app>header,body.floating #app>main,
+body.floating #mini>.volume,body.floating #progress,body.floating #drag{display:none}
+body.floating #mini{
+  display:grid;flex:1;min-height:0;grid-template-columns:minmax(0,1fr) max-content;
+  grid-template-rows:minmax(0,1fr) 24px 44px;align-items:center;gap:1px 5px;
+  background:var(--paper);
+  border:1px solid var(--line);padding:8px 13px 9px;box-shadow:none;cursor:move;
+}
+.dark body.floating #mini{background:linear-gradient(135deg,#303238,var(--paper))}
+.surco-dynamic body.floating #mini{background:linear-gradient(135deg,var(--surco-tint),transparent 90%),var(--paper)}
+.surco-oled body.floating #mini{background:#000}
+body.floating #mini button,body.floating #mini input{cursor:pointer}
+body.floating #mini .current{width:100%;gap:13px;cursor:move;touch-action:none}
+body.floating #mini .current>*{pointer-events:none}
+body.floating .current img{width:50px;height:50px;flex:none;border-radius:7px;box-shadow:0 2px 5px #0003}
+body.floating .current strong{font-size:26px;line-height:1.04}
+body.floating .current small{margin-top:3px;font-size:11px}
+body.floating .floatTools{display:flex;align-items:center;gap:1px}
+body.floating .floatTools .icon{height:30px;width:30px;border-radius:8px}
+body.floating .floatTools svg{height:18px;width:18px}
+body.floating #floatClose:hover{background:#b4282b;color:#fff}
+body.floating .floatTimeline{
+  display:flex;align-items:center;grid-column:1/-1;gap:9px;font:700 11px Mono;
+  font-variant-numeric:tabular-nums;cursor:default;
+}
+#floatSeek{appearance:none;min-width:0;flex:1;background:transparent;height:24px;padding:0}
+#floatSeek::-webkit-slider-runnable-track{
+  height:4px;border-radius:3px;background:linear-gradient(to right,var(--ink) var(--at),var(--line) var(--at))
+}
+#floatSeek::-webkit-slider-thumb{
+  appearance:none;border-radius:50%;width:10px;height:10px;margin-top:-3px;background:var(--ink)
+}
+body.floating .transport{grid-column:1/-1;gap:clamp(6px,4vw,17px)}
+body.floating .transport .icon{height:36px;width:36px}
+body.floating .transport .play{height:42px;width:42px}
+body.floating .transport [aria-pressed=true]:after{bottom:-1px}
+body.floating #toast{font-size:11px;padding:8px 12px;bottom:6px;pointer-events:none}
+
+/* Deslizar cambia la pista. Conservar desplazamiento vertical en pantallas táctiles. */
+#deck,#queueSongs .choose{touch-action:pan-y}
+#deck img,#deck svg,#miniArt{-webkit-user-drag:none}
+#queueList{overflow-x:hidden;scrollbar-gutter:stable}
+#queueList h1{font-size:clamp(30px,3.65vw,52px)}
+#queueHint{margin-bottom:17px}
+#queueSongs{position:relative;isolation:isolate;overflow-anchor:none}
+#queueSongs .row{gap:clamp(4px,.85vw,15px)}
+#queueSongs .row .icon{flex:none;margin-right:0}
+#queueSongs .queueGrip{cursor:grab;touch-action:none;opacity:.74}
+#queueSongs .queueGrip:hover{opacity:1}
+#queueSongs .now:after{left:-5px}
+#queueSongs .queueRemove:enabled:hover{background:#cb32241c;color:#c0352a}
+.dark #queueSongs .queueRemove:enabled:hover{color:#ff9e96}
+#queueSongs .queueRemove:disabled{cursor:default;opacity:.19}
+#queueSongs .row.moving,#queueSongs .row.swiping{
+  z-index:2;background:var(--paper);border-radius:8px;box-shadow:0 4px 15px #0002;
+  cursor:grabbing
+}
+#queueSongs .row.moving{outline:2px solid var(--ink);outline-offset:-1px}
+#queueSongs .moving *{cursor:grabbing}
+#queueSongs.revealing::before{
+  position:absolute;z-index:-1;content:"Quitar";height:var(--row-height);top:var(--row-y);
+  left:0;right:0;padding:0 17px;display:flex;align-items:center;justify-content:flex-end;
+  background:#7a3f42;color:white;font:700 12px Mono;border-radius:9px
+}
+#queueSongs.towards-right::before{justify-content:flex-start}
+#queueSongs.ready::before{background:#b92c33}
+.srQueue{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:910px){
+  #queueSongs .row .choose{gap:7px}
+  #queueSongs .row .num{display:none}
+  #queueSongs .row .icon{height:30px;width:30px}
+  #queueSongs .row img{width:42px;height:42px}
+}
+@media(max-width:790px){
+  nav .navBtn{gap:4px;padding:0 7px}
+  header nav{gap:1px}
+  .windowTools .icon{width:32px}
+  header{gap:10px}
+  .brand{font-size:17px}
+  #searchBox{padding-inline:8px}
+}
+

@@ -4,7 +4,7 @@ Set-StrictMode -Version 3
 Add-Type -AssemblyName System.IO.Compression
 $root = [IO.Directory]::GetParent($PSScriptRoot).FullName + '\'
 # Se puede compilar la actualización mientras se escucha música en la versión anterior.
-$outRoot = Join-Path $root 'Surco-1.6.1\'
+$outRoot = Join-Path $root 'Surco-1.8.0\'
 Write-Host "Se prepara la actualización en $outRoot"
 
 function Assert-SurcoDirectory([string] $Folder) {
@@ -140,7 +140,9 @@ foreach ($folder in 'pc/ui', 'web') {
     $sources += @(Get-SurcoPcSourceFiles $folder @('.css','.js','.html','.svg','.jpg','.png','.ttf','.txt'))
 }
 $files = @($files) + @('demo/Marea-baja.lrc')
-$pcPhotos = @('Capturas-PC/Windows-1.6-Letra.png', 'Capturas-PC/Windows-1.6-Letra-Ajustes.png')
+$pcPhotos = @('Capturas-PC/Windows-1.6-Letra.png', 'Capturas-PC/Windows-1.6-Letra-Ajustes.png',
+    'Capturas-PC/Windows-1.7-Flotante.png', 'Capturas-PC/Windows-1.7-Personalizar.png',
+    'Capturas-PC/Windows-1.7-Cola.png', 'Capturas-PC/Windows-1.7-Vinilo.png', 'Capturas-PC/Windows-1.8-Estadisticas.png')
 foreach ($photo in $pcPhotos) {
     if (Test-Path -LiteralPath (Join-Path $root $photo)) {
         $files += $photo
@@ -149,16 +151,36 @@ foreach ($photo in $pcPhotos) {
 }
 Write-SurcoPcArchive 'Surco-PC.zip' $files
 Write-SurcoPcArchive 'Surco-PC-Codigo.zip' $sources
+function Copy-SurcoReleaseFile([string] $entry) {
+    $source = Join-Path $root $entry
+    $destination = Join-Path $outRoot $entry
+    if (Test-Path -LiteralPath $destination) {
+        $item = Get-Item -LiteralPath $destination -Force
+        if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "Destino no permitido: $destination"
+        }
+    }
+    Copy-Item -LiteralPath $source -Destination $destination -Force
+    if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne
+        (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash) {
+        throw "Copia incorrecta: $entry"
+    }
+}
+
 $both = $null
 if ((Test-Path -LiteralPath "$root\Surco.apk") -and (Test-Path -LiteralPath "$root\Vincular.md")) {
     $both = @($files) + @(
         'Surco.apk', 'Vincular.md', 'extras/LICENCIAS-ANDROID.txt',
-        'Capturas/Android-1.6-Letra.png', 'Capturas/Android-1.6-Letra-Ajustes.png'
+        'Capturas/Android-1.6-Letra.png', 'Capturas/Android-1.6-Letra-Ajustes.png',
+        'Capturas/Android-1.7-Reproductor.png', 'Capturas/Android-1.7-Cola.png',
+        'Capturas/Android-1.5-Biblioteca.png', 'Capturas/Android-1.5-Descargas.png',
+        'LEEME.md', 'server/README.md'
     )
-    Write-SurcoPcArchive 'Surco-1.6.1-Windows-Android.zip' $both
+    Write-SurcoPcArchive 'Surco-1.8.0-Windows-Android.zip' $both
+    Copy-SurcoReleaseFile 'Surco.apk'
 }
 
-$ipk = 'tv/app.surco.tv_1.6.1_all.ipk'
+$ipk = 'tv/app.surco.tv_1.8.0_all.ipk'
 if (Test-Path -LiteralPath (Join-Path $root $ipk) -PathType Leaf) {
     Assert-SurcoDirectory (Join-Path $root 'tv')
     Assert-SurcoDirectory (Join-Path $root 'tv/app')
@@ -166,40 +188,28 @@ if (Test-Path -LiteralPath (Join-Path $root $ipk) -PathType Leaf) {
     Assert-SurcoDirectory $tvOutput
     $tvFiles = @($ipk, 'tv/Instalar-en-LG.ps1', 'tv/Instalar en LG.cmd', 'tv/Instalar.md')
     $tvSources = $tvFiles + @(
-        'tv/app/index.html', 'tv/app/tv.css', 'tv/app/tv.js', 'tv/app/playback.js', 'tv/app/appinfo.json',
+        'tv/app/index.html', 'tv/app/tv.css', 'tv/app/tv.js', 'tv/app/playback.js', 'tv/app/stats.js', 'tv/app/appinfo.json',
         'tv/compilar.ps1', 'tv/build.cjs', 'tv/prueba.cjs',
-        'pc/ui/index.html', 'pc/surco.ico', 'web/icons.js', 'web/disc.svg',
+        'pc/ui/index.html', 'pc/surco.ico', 'web/icons.js', 'web/disc.svg', 'web/personalizar.js', 'web/personalizar.css', 'src/cover.rs', 'src/listening.rs',
         'web/covers/demo1.jpg', 'web/covers/demo2.jpg', 'web/covers/demo3.jpg'
     )
     # La prueba inicia una copia del servidor compilado a partir de server/.
     # Solo se incluyen los recursos compartidos y las fuentes de ese servidor.
     $tvSources += @($sources | Where-Object { $_ -match '^(server/|web/fonts/|demo/)' })
 
-    foreach ($photo in 'Capturas-TV/TV-Inicio.png','Capturas-TV/TV-Letra.png') {
+    foreach ($photo in 'Capturas-TV/TV-Inicio.png','Capturas-TV/TV-Letra.png',
+        'Capturas-TV/TV-1.7-Casete.png','Capturas-TV/TV-1.7-Madera.png','Capturas-TV/TV-1.8-Estadisticas.png') {
         if (Test-Path -LiteralPath (Join-Path $root $photo)) { $tvFiles += $photo }
     }
     Write-SurcoPcArchive 'Surco-LG-webOS.zip' $tvFiles $outRoot
     Write-SurcoPcArchive 'Surco-LG-Fuentes.zip' $tvSources $outRoot
     if ($both) {
-        Write-SurcoPcArchive 'Surco-1.6.1-Windows-Android-LG.zip' ($both + $tvFiles) $outRoot
+        Write-SurcoPcArchive 'Surco-1.8.0-Windows-Android-LG.zip' ($both + $tvFiles) $outRoot
     }
 
     # Las entradas ya pasaron las comprobaciones de ruta y contenido del ZIP.
     New-Item -ItemType Directory -Path $tvOutput -Force | Out-Null
     foreach ($entry in $tvFiles) {
-        if (!$entry.StartsWith('tv/')) { continue }
-        $source = Join-Path $root $entry
-        $destination = Join-Path $outRoot $entry
-        if (Test-Path -LiteralPath $destination) {
-            $item = Get-Item -LiteralPath $destination -Force
-            if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-                throw "Destino no permitido: $destination"
-            }
-        }
-        Copy-Item -LiteralPath $source -Destination $destination -Force
-        if ((Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash -ne
-            (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash) {
-            throw "Copia de TV incorrecta: $entry"
-        }
+        if ($entry.StartsWith('tv/')) { Copy-SurcoReleaseFile $entry }
     }
 }

@@ -16,11 +16,11 @@ const copy = (src, name) => fs.copyFileSync(src, dest(name));
 const read = src => fs.readFileSync(src, 'utf8');
 const ff = (...args) => execFileSync('ffmpeg', ['-nostdin', '-y', '-v', 'error', ...args],
                                      {windowsHide:true, stdio:'inherit'});
-for(const f of ['appinfo.json','tv.css','tv.js','playback.js']) copy('tv/app/'+f, f);
+for(const f of ['appinfo.json','tv.css','tv.js','playback.js','stats.js']) copy('tv/app/'+f, f);
 const table = read('pc/ui/index.html').match(/<svg viewBox="0 0 470 385"[^>]*id="turntable"[\s\S]*?<\/svg>/);
 if (!table) throw Error('No se encontró el tocadiscos de Surco.');
 fs.writeFileSync(dest('index.html'), read('tv/app/index.html').replace('<!-- VINYL -->', () => table[0]));
-for (const f of ['icons.js','disc.svg','fonts/jersey.ttf','fonts/mono.ttf','fonts/mono-bold.ttf','fonts/press.ttf',
+for (const f of ['icons.js','disc.svg','personalizar.js','personalizar.css','fonts/jersey.ttf','fonts/mono.ttf','fonts/mono-bold.ttf','fonts/press.ttf',
                  'fonts/jersey10-OFL.txt','fonts/pressstart2p-OFL.txt','fonts/spacemono-OFL.txt']) copy('web/'+f, f);
 for (const [name,size] of [['icon',80],['largeIcon',130]]) {
   ff('-i','pc/surco.ico','-map','0:v:6','-vf','scale='+size+':'+size+':flags=lanczos','-frames:v','1',dest(name+'.png'));

@@ -43,6 +43,7 @@ final class PlayerView extends LinearLayout {
         setGravity(Gravity.CENTER);
         deck=new Record();
         deck.setOnClickListener(v->host.playAction("toggle"));
+        deck.setOnLongClickListener(v->{deck.held=true;host.deckOptions();return true;});
         lyrics=new LyricsView(host);
         lyrics.setVisibility(GONE);
         controls=ui.column();
@@ -72,6 +73,12 @@ final class PlayerView extends LinearLayout {
         artistBox.addView(artist,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER_VERTICAL));
         artistBox.setPadding(0,0,dp(6),0);artistRow.addView(artistBox,fill());
         number=ui.label("",12);number.setTypeface(ui.bold);
+        number.setGravity(Gravity.CENTER_VERTICAL);
+        number.setCompoundDrawablesWithIntrinsicBounds(queueIcon(),null,null,null);
+        number.setCompoundDrawablePadding(dp(5));
+        number.setPadding(dp(9),0,dp(2),0);
+        number.setFocusable(true);
+        number.setOnClickListener(v->host.go("queue"));
         artistRow.addView(number,-2,-1);
         controls.addView(artistRow,-1,dp(40));
         gap(controls,1.3f);
@@ -109,6 +116,21 @@ final class PlayerView extends LinearLayout {
         controls.addView(actions,-1,dp(size));
         // Anchor the playback row to the same bottom inset in both modes.
         controls.addView(new Space(host),-1,dp(8));
+        refreshStyle();
+    }
+    private android.graphics.drawable.Drawable queueIcon(){
+        android.graphics.drawable.BitmapDrawable icon=new android.graphics.drawable.BitmapDrawable(
+            getResources(),Bitmap.createScaledBitmap(ui.asset("queue"),dp(16),dp(16),true));
+        icon.setTint(ui.ink);
+        return icon;
+    }
+    void refreshStyle(){
+        int accent=host.appearance.accent();
+        artist.setBackground(ui.shape(accent,30,0,0));
+        play.setBackground(ui.shape(accent,60,0,0));
+        shuffleDot.setBackground(ui.shape(accent,6,0,0));
+        like.setColorFilter(like.isSelected()?accent:ui.ink);
+        wave.invalidate();deck.invalidate();lyricButton.invalidate();
     }
     void update(JSONObject s,JSONObject now){
         id=now==null?"":now.optString("id");
@@ -122,13 +144,16 @@ final class PlayerView extends LinearLayout {
         JSONArray q=s.optJSONArray("queue");
         int i=0;if(q!=null)for(int k=0;k<q.length();k++)if(id.equals(q.optString(k)))i=k+1;
         number.setText(i+" / "+(q==null?0:q.length()));
+        number.setContentDescription("Abrir cola de reproducción, "+number.getText());
         boolean fav=now!=null&&now.optBoolean("favorite");
+        like.setSelected(fav);
+        like.setColorFilter(fav?host.appearance.accent():ui.ink);
         like.setImageBitmap(ui.asset(fav?"liked":"heart"));
         like.setContentDescription(fav?"Quitar de favoritas":"Añadir a favoritas");
         boolean playing=s.optBoolean("playing");
         play.setImageBitmap(ui.asset(playing?"pause":"play"));
         play.setContentDescription(playing?"Pausar":"Reproducir");
-        deck.setContentDescription(play.getContentDescription());
+        deck.setContentDescription(play.getContentDescription()+". Desliza para cambiar de pista o mantén pulsado para opciones.");
         shuffleDot.setVisibility(s.optBoolean("shuffle")?VISIBLE:INVISIBLE);
         shuffle.setSelected(s.optBoolean("shuffle"));
         deck.moving=playing&&host.motion();
@@ -293,12 +318,13 @@ final class PlayerView extends LinearLayout {
         }
         @Override protected void onDraw(Canvas c){
             int n=heights!=null&&heights.length()>0?heights.length():34;
+            int accent=host.appearance.accent();
             float center=getHeight()/2f,step=getWidth()/(float)n;
             paint.setStrokeWidth(Math.min(dp(3),step*.48f));
             for(int i=0;i<n;i++){
                 float h=heights==null?12:heights.optInt(i,12);
                 float dy=center*h*.0084f,x=(i+.5f)*step;
-                paint.setColor(i<n*fraction?ui.ink:ui.wave);
+                paint.setColor(i<n*fraction?accent:ui.wave);
                 c.drawLine(x,center-dy,x,center+dy,paint);
             }
         }
@@ -334,35 +360,60 @@ final class PlayerView extends LinearLayout {
         }
     }
     private final class Record extends View{
-        boolean moving;
+        boolean moving,held;
+        private float downX,downY;
+        private boolean dragged,ignored;
         float angle;
         long last;
-        final Bitmap base=ui.asset("base"),platter=ui.asset("platter"),needle=ui.asset("needle"),details=ui.asset("details");
-        final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-        final RectF bounds=new RectF(0,0,470,385);
-        final Paint shadow=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final DeckArt renderer=new DeckArt(host);
         Record(){
-            super(host);setFocusable(true);shadow.setColor(ui.dark?0xff131416:0xff989898);
-            shadow.setShadowLayer(22,9,16,ui.dark?0x99000000:0x41000000);
+            super(host);setFocusable(true);
+        }
+        @Override public boolean onTouchEvent(MotionEvent e){
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){
+                animate().cancel();
+                setTranslationX(0);
+                downX=e.getRawX();downY=e.getRawY();
+                held=dragged=ignored=false;
+            }
+            float dx=e.getRawX()-downX,dy=e.getRawY()-downY;
+            if(action==MotionEvent.ACTION_POINTER_DOWN)ignored=true;
+            if(action==MotionEvent.ACTION_MOVE&&!held&&!ignored&&!dragged&&
+                    Math.max(Math.abs(dx),Math.abs(dy))>touchSlop){
+                if(Math.abs(dx)>Math.abs(dy)*1.2f)dragged=true;else ignored=true;
+            }
+            if(ignored||dragged||held){
+                cancelLongPress();setPressed(false);
+                if(action==MotionEvent.ACTION_MOVE&&dragged&&!ignored)
+                    setTranslationX(Math.max(-dp(44),Math.min(dp(44),dx*.28f)));
+                if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                    MotionEvent stop=MotionEvent.obtain(e);
+                    stop.setAction(MotionEvent.ACTION_CANCEL);
+                    super.onTouchEvent(stop);stop.recycle();
+                    if(action==MotionEvent.ACTION_UP&&dragged&&!held&&!ignored&&
+                            Math.abs(dx)>Math.max(dp(48),getWidth()*.16f)&&Math.abs(dx)>Math.abs(dy)){
+                        host.swipeTrack(dx<0);
+                        setTranslationX(dx<0?dp(32):-dp(32));
+                    }
+                    animate().translationX(0).setDuration(155).start();
+                }
+                return true;
+            }
+            return super.onTouchEvent(e);
+        }
+        @Override public boolean performClick(){return super.performClick();}
+        @Override protected void onVisibilityChanged(View view,int visibility){
+            super.onVisibilityChanged(view,visibility);last=0;
         }
         @Override protected void onDraw(Canvas c){
-            float scale=Math.min(getWidth()/470f,getHeight()/415f);
-            if(scale<=0)return;
-            c.save();c.translate((getWidth()-470*scale)/2,(getHeight()-391*scale)/2);c.scale(scale,scale);
-            c.drawRoundRect(bounds,30,30,shadow);
-            c.drawBitmap(base,null,bounds,paint);
             long now=SystemClock.uptimeMillis();
             if(moving){
                 if(last!=0)angle=(angle+(now-last)*.06f)%360;
                 last=now;
             }else last=0;
-            c.save();c.rotate(angle,199,192);
-            c.drawBitmap(platter,null,bounds,paint);c.restore();
-            c.save();c.rotate(wave.fraction*19,390,89);
-            c.drawBitmap(needle,null,bounds,paint);c.restore();
-            c.drawBitmap(details,null,bounds,paint);
-            c.restore();
-            if(moving&&isShown())postInvalidateDelayed(32);
+            renderer.draw(c,getWidth(),getHeight(),angle,wave.fraction);
+            if(moving&&host.appearance.model!=3&&isShown())postInvalidateDelayed(32);
         }
     }
 }

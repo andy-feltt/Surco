@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
-const { spawn } = require('node:child_process');
+const { spawn,execFileSync } = require('node:child_process');
 const { once } = require('node:events');
 const { createServer } = require('node:net');
 const { setTimeout: sleep } = require('node:timers/promises');
@@ -51,6 +51,273 @@ async function checkLayout(page, selectors, screenshot) {
     }
   }
   await page.setViewportSize(fullHD);
+}
+
+// Reproduce una pista de muestra con portada en el servidor temporal.
+function sampleWithCover(temp,dest) {
+  const jpeg=fs.readFileSync(path.join(root,'web','covers','demo1.jpg'));
+  const u32=value=>{const b=Buffer.alloc(4);b.writeUInt32BE(value);return b;};
+  const picture=Buffer.concat([u32(3),u32(10),Buffer.from('image/jpeg'),u32(0),
+    u32(0),u32(0),u32(24),u32(0),u32(jpeg.length),jpeg]);
+  const tags=path.join(temp,'cover.txt');
+  fs.writeFileSync(tags,';FFMETADATA1\nMETADATA_BLOCK_PICTURE='+picture.toString('base64')+'\n');
+  execFileSync('ffmpeg',['-nostdin','-loglevel','error','-i',path.join(root,'demo','demo1.opus'),
+    '-f','ffmetadata','-i',tags,'-map','0:a:0','-map_metadata','1','-c:a','copy',dest],
+    {windowsHide:true});
+}
+
+function checkCounter() {
+  // Relojes sintéticos para validar los umbrales sin esperar un minuto.
+  let wall=0;
+  const storage={};
+  const factory=require('node:vm').runInNewContext(
+    fs.readFileSync(path.join(target,'app','stats.js'),'utf8')+'\ncreateHistory',
+    {crypto:require('node:crypto').webcrypto,performance:{now:()=>wall},
+      document:{getElementById:()=>({hidden:true})}});
+  const meter=factory((key,fallback)=>storage[key] || fallback,
+    (key,value)=>{storage[key]=JSON.parse(JSON.stringify(value));});
+  const state={currentTime:0,duration:120,paused:false,waiting:false};
+  const t={id:'demo1',name:'Larga',artist:'Artista',genre:'Rock'};
+  const tick=seconds=>{wall+=1000;state.currentTime+=seconds;meter.sample(t,state);};
+  meter.sample(t,state);
+  for(let i=0;i<18;i++) tick(1);
+  tick(20); // desplazamiento en el reproductor nativo
+  state.paused=true;
+  tick(0);
+  wall+=20000;
+  state.paused=false;
+  tick(0);
+  for(let i=0;i<11;i++) tick(1);
+  meter.flush();
+  assert.equal(storage.history.tracks.demo1.ms,29000);
+  assert.equal(storage.history.tracks.demo1.plays,0);
+  tick(1); tick(1);
+  meter.finish(t,state,true);
+  assert.equal(storage.history.tracks.demo1.plays,1);
+  assert.equal(storage.history.tracks.demo1.skips,1);
+  t.id='demo2';
+  state.currentTime=0; state.duration=12;
+  meter.sample(t,state);
+  for(let i=0;i<6;i++) tick(1);
+  meter.finish(t,state,false);
+  assert.equal(storage.history.tracks.demo2.plays,1);
+  assert.equal(storage.history.tracks.demo2.skips,0);
+  assert.equal(storage.history.hours.reduce((a,b)=>a+b),37000);
+  assert.equal(Object.values(storage.history.months)[0].demo1.ms,31000);
+}
+
+// Servidor de pruebas aislado, sin datos de ninguna biblioteca personal.
+async function checkDiscoveryAndHistory(browser,base,key,api) {
+  const context=await browser.newContext({viewport:fullHD,serviceWorkers:'block'});
+  const incoming=await api('/health');
+  const old='http://127.0.0.2:'+incoming.port;
+  const name='surco-fixture.local';
+  const alias='http://'+name+':'+incoming.port;
+  const page=await context.newPage();
+  const errors=[];
+  let original=0,viaName=0,verified=0,rejectProof=false;
+  page.on('pageerror',e=>errors.push(e.message));
+  page.setDefaultTimeout(10000);
+  const remote={
+    id:'d'.repeat(32),version:1,label:'Windows',
+    tracks:{
+      demo1:{title:'Marea baja',artist:'Isla Norte',genre:'Indie pop',ms:12480000,plays:60,skips:1},
+      demo2:{title:'Órbita',artist:'Vega Solar',genre:'Electrónica',ms:11280000,plays:43,skips:12},
+      demo3:{title:'Luz de paso',artist:'Costa Azul',genre:'Jazz',ms:11070000,plays:31,skips:7}
+    },
+    hours:Array.from({length:24},(_,i)=>i===21?15000000:i===15?8000000:i===17?11830000:0),
+    months:{'2026-12':{demo1:{ms:12480000,plays:60}},'2026-11':{demo2:{ms:11280000,plays:43}},
+      '2026-10':{demo3:{ms:11070000,plays:31}}}
+  };
+  const other=await api('/sync/stats',remote);
+  assert(!other.devices.some(d=>d.id===remote.id));
+  try {
+    await context.route(url=>/^https?:$/.test(url.protocol),async route=>{
+      const r=route.request(), url=new URL(r.url());
+      const headers=await r.allHeaders();
+      if (url.href.includes(key)) errors.push('Clave expuesta en URL');
+      if (url.pathname==='/discover') {
+        if ('x-surco-key' in headers) errors.push('Se entregó la clave buscando la PC');
+        if (url.origin===base) {verified++;return route.continue();}
+        if (url.origin===old) original++;
+        else if (url.origin===alias) viaName++;
+        else errors.push('Destino ajeno a la vinculación');
+        const proof=await api(url.pathname+url.search);
+        if (url.origin===old || rejectProof) proof.proof='0'.repeat(64);
+        return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:proof});
+      }
+      if (url.origin!==base) {errors.push('Petición autenticada a PC incorrecta');return route.abort();}
+      return route.continue();
+    });
+    const el=s=>page.locator(s), press=k=>page.keyboard.press(k);
+    await page.goto(pathToFileURL(path.join(target,'app','index.html')).href);
+    await el('#statsTab').click();
+    await el('#statsScope:focus').waitFor();
+    assert.equal(await el('#statsTime').textContent(),'0 s');
+    await checkLayout(page,['#statsTab','#statsGrid','#statsTips','#statsScope','#statsHead']);
+    await press('ArrowDown'); await el('#play:focus').waitFor();
+    await press('Enter');
+    await page.waitForFunction(()=>document.querySelector('audio').currentTime>1.1);
+    await press('Enter');
+    await el('#next').click();
+    await page.waitForFunction(()=>document.querySelector('audio').currentTime>0.5);
+    await el('#play').click();
+    await press('ArrowUp'); await el('#statsScope:focus').waitFor();
+    await press('Escape'); await el('#statsTab:focus').waitFor();
+    const own=await page.evaluate(()=>JSON.parse(localStorage.getItem('surco.history')));
+    assert.equal(own.tracks.demo1.skips,1);
+    assert(own.tracks.demo1.ms>=400 && own.tracks.demo1.ms<5000);
+    assert.equal(own.tracks.demo1.plays,0);
+    assert.equal(own.hours.reduce((a,b)=>a+b),own.tracks.demo1.ms+own.tracks.demo2.ms);
+    await page.evaluate(peer=>localStorage.setItem('surco.pc',JSON.stringify(peer)),
+      {host:old,code:key,serverId:incoming.serverId,hostname:name,stats:true});
+    await page.reload();
+    await el('#light.online').waitFor();
+    assert(original && viaName && verified,'Falta comprobar la IP asignada a la PC');
+    assert.equal(await el('#address').inputValue(),base);
+    await el('#statsTab').click();
+    await el('#statsStatus').filter({hasText:'Sincronizado'}).waitFor();
+    await el('#statsArtists').filter({hasText:'Isla Norte'}).waitFor();
+    assert.match(await el('#statsGenres').textContent(),/Electrónica/);
+    assert.match(await el('#statsTrend').textContent(),/Nov 2026/);
+    assert.match(await el('#statsPeak').textContent(),/21:00/);
+    assert.match(await el('#statsSongs').textContent(),/Marea baja60/);
+    assert.match(await el('#statsSkipped').textContent(),/Órbita12/);
+    assert.equal(await el('#statsPlays').textContent(),'134');
+    assert.equal(await el('#statsHours span').count(),24);
+    assert.equal(await el('#statsGrid>div').count(),6);
+    assert.equal(await el('#statsDevice').textContent(),'Todos los dispositivos');
+    await el('#toast').waitFor({state:'hidden'});
+    await checkLayout(page,['#statsView','#statsTime','#statsTrend','#statsScope','#statsTips','#statsGrid>div'],'TV-Estadisticas.png');
+    assert(await page.evaluate(()=>document.querySelector('#statsTips').getBoundingClientRect().bottom<
+      document.querySelector('footer').getBoundingClientRect().top));
+    await press('ArrowRight');
+    assert.equal(await el('#statsDevice').textContent(),'Esta TV');
+    assert.equal(await el('#statsPlays').textContent(),'0');
+    await press('ArrowRight');
+    assert.equal(await el('#statsDevice').textContent(),'Windows');
+    assert.equal(await el('#statsPlays').textContent(),'134');
+    await press('Enter');
+    assert.equal(await el('#statsDevice').textContent(),'Todos los dispositivos');
+    const served=await api('/sync/stats',remote);
+    assert.deepEqual(served.devices.find(d=>d.id===own.id),own);
+    rejectProof=true;
+    await page.evaluate(peer=>localStorage.setItem('surco.pc',JSON.stringify(peer)),
+      {host:old,code:key,serverId:incoming.serverId,hostname:name,stats:true});
+    await page.reload();
+    await el('#syncStatus').filter({hasText:'No se encontró'}).waitFor({state:'attached'});
+    assert.equal(await el('#address').inputValue(),old);
+    await el('#statsTab').click();
+    // Sin red debe conservarse la última copia de los otros dispositivos.
+    assert.equal(await el('#statsPlays').textContent(),'134');
+    await el('#connectView').click();
+    await el('#forget').click();
+    assert(await page.evaluate(()=>!localStorage.getItem('surco.history.peers')));
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
+}
+
+async function checkCustomization(browser) {
+  const context = await browser.newContext({ viewport: hd, serviceWorkers:'block' });
+  const errors=[];
+  try {
+    await context.route(url=>/^https?:$/.test(url.protocol),route=>{
+      errors.push('Una muestra intentó contactar con la red');
+      return route.abort();
+    });
+    const page=await context.newPage();
+    page.setDefaultTimeout(8000);
+    page.on('pageerror',error=>errors.push(error.message));
+    const el=selector=>page.locator(selector);
+    const press=key=>page.keyboard.press(key);
+    const style=()=>page.evaluate(()=>window.SurcoStyle.settings());
+    const queue=()=>page.locator('.qRow').evaluateAll(rows=>rows.map(row=>row.dataset.track));
+    const gesture=async (start,target)=>{
+      const r=await el(start).boundingBox();
+      const x=r.x+r.width/2,y=r.y+r.height/2;
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      if (typeof target==='number') await page.mouse.move(x+r.width*target,y,{steps:4});
+      else if (target) {
+        const end=await el(target).boundingBox();
+        await page.mouse.move(x,end.y+end.height/2,{steps:10});
+      } else await el('#styleView').waitFor();
+      await page.mouse.up();
+    };
+    await page.goto(pathToFileURL(path.join(target,'app','index.html')).href);
+    await el('#play:focus').waitFor();
+    // Espera a que termine la entrada inicial y al primer repintado del SVG.
+    // Con la caché fría el primer movimiento puede llegar tras la pulsación larga.
+    await page.evaluate(async()=>{
+      await document.fonts.ready;
+      await Promise.all(document.querySelector('#home').getAnimations().map(a=>a.finished));
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    });
+    await gesture('#deck',-.35);
+    assert.equal(await el('#title').textContent(),'Órbita');
+    await page.waitForFunction(()=>!document.querySelector('#music').paused && document.querySelector('#music').duration>10);
+    await el('#music').evaluate(a=>{a.currentTime=24;});
+    await gesture('#deck',.35);
+    assert.equal(await el('#title').textContent(),'Marea baja');
+    await page.waitForFunction(()=>!document.querySelector('#music').paused && document.querySelector('#music').duration>10);
+    await el('#play').click();
+    await el('#music').evaluate(a=>{a.currentTime=18;});
+    await gesture('#deck');
+    await el('[data-style="player"]:focus').waitFor();
+    for (const player of ['cassette','cd','cover','turntable']) {
+      await press('ArrowRight');
+      assert.equal((await style()).player,player);
+      assert.equal(await el('[data-style="vinyl"]').isEnabled(),player==='turntable');
+      await checkLayout(page,['#deck','#styleOptions button','#styleReset','#queueTab','#styleTab']);
+    }
+    await press('ArrowDown');
+    await press('ArrowRight');
+    await press('ArrowRight');
+    await press('ArrowDown');
+    await press('ArrowRight');
+    await press('ArrowRight');
+    for (let i=0;i<3;i++) { await press('ArrowDown'); await press('Enter'); }
+    const theme=await style();
+    assert.deepEqual(theme,{player:'turntable',vinyl:'red',base:'wood',dynamic:true,label:true,oled:true});
+    await checkLayout(page,['#styleOptions button','#styleReset'],'TV-Estilo.png');
+    await press('Escape');
+    await el('#styleTab:focus').waitFor();
+    await press('ArrowLeft');
+    await press('Enter');
+    const order=['demo3','demo1','demo2'];
+    assert.deepEqual(await queue(),order);
+    await checkLayout(page,['.qRow button','#queueReset','#queueCount'],'TV-Cola.png');
+    await press('ArrowRight');
+    await press('Enter');
+    await press('ArrowUp');
+    assert.deepEqual(await queue(),['demo1','demo3','demo2']);
+    await press('Escape');
+    assert.deepEqual(await queue(),order);
+    await press('Enter');
+    await press('ArrowDown');
+    await press('Enter');
+    assert.deepEqual(await queue(),['demo3','demo2','demo1']);
+    await gesture('[data-track="demo2"] .qHandle','[data-track="demo3"] .qHandle');
+    assert.deepEqual(await queue(),['demo2','demo3','demo1']);
+    await gesture('[data-track="demo1"] .track',.32);
+    assert.equal((await queue()).length,3);
+    await gesture('[data-track="demo3"] .track',-.34);
+    assert.deepEqual(await queue(),['demo2','demo1']);
+    assert.equal(await el('#tracks button').count(),3);
+    assert(await el('#music').evaluate(a=>a.paused && Math.abs(a.currentTime-18)<0.2));
+    await page.reload();
+    assert.deepEqual(await style(),theme);
+    await el('#queueTab').click();
+    assert.deepEqual(await queue(),['demo2','demo1']);
+    await el('#queueReset').click();
+    assert.deepEqual(await queue(),order);
+    await el('#styleTab').click();
+    await el('#styleReset').click();
+    assert.equal((await style()).vinyl,'black');
+    await el('#next').click();
+    assert.equal(await el('#title').textContent(),'Órbita');
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
 }
 
 async function checkApp(browser, base, key, api) {
@@ -166,11 +433,30 @@ async function checkApp(browser, base, key, api) {
       await press('Escape');
     }
   }
-  const [ticket, response] = await Promise.all([
+  await el('#queueTab').click();
+  await checkLayout(page,['.qRow button','#qBefore','#qAfter','#queueCount']);
+  assert(await page.evaluate(()=>document.getElementById('queueRows').getBoundingClientRect().bottom <
+    document.getElementById('queuePages').getBoundingClientRect().top),'Las páginas se superponen a la cola');
+  const first=el('.qRow').first();
+  const movingId=await first.getAttribute('data-track');
+  await first.locator('.qHandle').click();
+  for (let i=0;i<5;i++) await press('ArrowDown');
+  assert.equal(await first.getAttribute('data-track'),movingId,'Mover entre páginas');
+  await press('Enter');
+  await el('#qBefore').click();
+  assert.notEqual(await first.getAttribute('data-track'),movingId);
+  await el('#queueReset').click();
+  assert.equal(await first.getAttribute('data-track'),movingId);
+  await press('Escape');
+  const [ticket, response,cover] = await Promise.all([
     page.waitForResponse(r => r.url() === base + '/tv/play/' + id && r.request().method() === 'POST'),
     page.waitForResponse(r => r.url().startsWith(base + '/tv/stream/') && r.request().method() === 'GET'),
+    page.waitForResponse(r => r.url() === base + '/tv/cover/' + id && r.request().method() === 'GET'),
     track.click()
   ]);
+  assert.equal(cover.status(),200);
+  assert((await cover.request().allHeaders())['x-surco-key']===key,'Portada sin clave de la PC');
+  await page.waitForFunction(()=>document.querySelector('#cover').src.startsWith('blob:') && document.querySelector('#cover').naturalWidth>0);
   assert.equal(ticket.status(), 200);
   assert((await ticket.request().allHeaders())['x-surco-key'] === key, 'Falta autenticar la preparación de la pista');
   const { path: relative } = await ticket.json();
@@ -218,6 +504,35 @@ async function checkApp(browser, base, key, api) {
   await el('#tools').click();
   await el('#timing').waitFor({ state: 'hidden' });
   await checkReading(lines[0].text);
+
+  // Una letra importada manualmente en otro equipo reemplaza la anterior
+  // al abrir la vista, aunque la pista se mantenga seleccionada.
+  await press('Escape');
+  const prior=await api(lyricPath);
+  const manual={...prior,source:'Archivo',version:prior.version+10,revision:9,
+    lines:[{ms:1200,text:'Verso importado desde Android'}],offset:1500};
+  await api(lyricPath,manual,'PUT');
+  await openLyrics(manual.lines[0].text);
+  await el('#tools').click();
+  await el('#source').filter({hasText:'Archivo'}).waitFor();
+  assert.equal(await el('#offset').textContent(),'+1,5 s');
+  await el('#earlier').click();
+  await waitFor('el ajuste de la letra importada',async()=>(await api(lyricPath)).offset===1000);
+  await el('#tools').click();
+  await el('#timing').waitFor({state:'hidden'});
+
+  // Un TXT reemplaza la letra temporizada sin mostrar la sincronía anterior.
+  await press('Escape');
+  const afterAdjustment=await api(lyricPath);
+  const plain={...afterAdjustment,source:'Archivo',version:afterAdjustment.version+10,
+    revision:10,lines:[{ms:-1,text:'Texto manual desde Windows'},{ms:-1,text:'Segunda estrofa'}],offset:0};
+  await api(lyricPath,plain,'PUT');
+  await openLyrics(plain.lines[0].text);
+  assert.deepEqual(await el('#verses .verse').allTextContents(),plain.lines.map(v=>v.text));
+  await el('#tools').click();
+  await el('#source').filter({hasText:'Sin tiempos · Archivo'}).waitFor();
+  assert(await el('#timing').isHidden());
+  await el('#tools').click();
 
   // La búsqueda requiere una acción explícita y nunca sale a Internet.
   await el('#tools').click();
@@ -384,7 +699,7 @@ async function main() {
     fs.copyFileSync(path.join(root, 'Servidor', 'SurcoServidor.exe'), exe);
     fs.mkdirSync(path.join(data, 'Audio'), { recursive: true });
     fs.writeFileSync(path.join(data, 'clave.txt'), key);
-    fs.copyFileSync(path.join(root, 'demo', 'demo1.opus'), path.join(data, 'Audio', id + '.opus'));
+    sampleWithCover(temp,path.join(data, 'Audio', id + '.opus'));
     const env = { ...process.env, SURCO_IP: '127.0.0.1', SURCO_PORT: String(port), SURCO_DATA: data, SURCO_OCULTO: '1' };
     delete env.SPOTIFY_ACCESS_TOKEN;
     server = spawn(exe, [], { cwd: temp, env, windowsHide: true, stdio: 'ignore' });
@@ -396,7 +711,9 @@ async function main() {
       });
       if (!health) return false;
       assert.equal(health.tv, 1, 'Actualiza la compilación de SurcoServidor.exe');
-      assert.equal(health.tvStream, 1, 'Se necesita SurcoServidor 1.6.1 con reproducción HTTP nativa');
+      assert.equal(health.tvStream, 1, 'Se necesita SurcoServidor con reproducción HTTP nativa');
+      assert.equal(health.tvCover, 1, 'Actualiza SurcoServidor para probar las portadas');
+      assert.equal(health.stats, 1, 'Actualiza SurcoServidor a 1.8.0 para probar las estadísticas');
       return true;
     }, 45000);
     const tracks = { [id]:song };
@@ -412,6 +729,11 @@ async function main() {
     browser = await chromium.launch({
       channel: 'msedge', headless: true, args: ['--mute-audio', '--disable-background-networking', '--no-proxy-server']
     });
+    checkCounter();
+    await checkCustomization(browser);
+    await checkDiscoveryAndHistory(browser,base,key,api);
+    console.log('Minutos, saltos, evolución, filtros por dispositivo, copia sin conexión y reconexión verificada por nombre correctos.');
+    console.log('Estilo, gestos, persistencia y cola editable correctos.');
     await checkApp(browser, base, key, api);
     for (const mode of ['demo', 'stream', 'legacy']) {
       await checkRecovery(browser, base, key, mode);

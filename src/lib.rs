@@ -1,6 +1,9 @@
+mod cover;
+mod listening;
 mod lrc;
 mod lyrics;
 mod opus;
+mod stats;
 mod sync;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -18,6 +21,8 @@ struct Track {
     title: String,
     artist: String,
     album: String,
+    #[serde(default)]
+    genre: Option<String>,
     bytes: u64,
     duration: u64,
     added: u64,
@@ -52,6 +57,7 @@ pub struct Library {
     filter: String,
     lyric_stamps: std::collections::HashMap<String, (u64, u32)>,
     transport_generation: u64,
+    history: stats::History,
 }
 fn fold(txt: &str) -> String {
     txt.to_lowercase()
@@ -74,6 +80,11 @@ impl Library {
         db.crossfade = db.crossfade.min(12);
         db.tracks
             .retain(|t| opus::valid_id(&t.id) && root.join(format!("{}.opus", t.id)).is_file());
+        // Read only the header once to migrate libraries from before 1.8.
+        for t in db.tracks.iter_mut().filter(|t| t.genre.is_none()) {
+            t.genre =
+                Some(opus::read_genre(&root.join(format!("{}.opus", t.id))).unwrap_or_default());
+        }
         let mut ids: Vec<String> = fs::read_dir(root)
             .into_iter()
             .flatten()
@@ -160,7 +171,11 @@ impl Library {
     }
     fn reconcile(&mut self) {
         let ids: HashSet<_> = self.db.tracks.iter().map(|t| &t.id).collect();
-        self.db.queue.retain(|id| ids.contains(id));
+        // Queue commands and the playback cursor identify an entry by its track ID.
+        let mut seen = HashSet::new();
+        self.db
+            .queue
+            .retain(|id| ids.contains(id) && seen.insert(id.clone()));
         if self.current().is_none() {
             self.db.current = self
                 .order()
@@ -252,8 +267,13 @@ impl Library {
         let op = arg("op");
         let id = arg("id");
         let mut action = "none";
+        let previous = self.db.current.clone();
+        let old_position = self.db.position;
         match op {
             "init" => {}
+            "stats_init" | "stats" | "stats_export" | "stats_apply" => {
+                return self.stats_command(&cmd)
+            }
             "lyrics" | "lyrics_import" | "lyrics_query" | "lyrics_result" | "lyrics_offset" => {
                 return self.lyrics(&cmd);
             }
@@ -323,12 +343,13 @@ impl Library {
             "session" => {
                 // Keep the source order even when the library is sorted by date.
                 let available: HashSet<_> = self.db.tracks.iter().map(|t| t.id.as_str()).collect();
+                let mut seen = HashSet::new();
                 let ids: Vec<_> = cmd["ids"]
                     .as_array()
                     .into_iter()
                     .flatten()
                     .filter_map(Value::as_str)
-                    .filter(|id| available.contains(id))
+                    .filter(|id| available.contains(id) && seen.insert(*id))
                     .map(str::to_owned)
                     .collect();
                 let Some(first) = ids.first() else {
@@ -341,6 +362,29 @@ impl Library {
                 self.db.playing = true;
                 self.db.repeat = 0;
                 action = "play";
+            }
+            "queue_move" | "queue_remove" => {
+                let Some(from) = self.db.queue.iter().position(|entry| entry == id) else {
+                    return error("Esta canción ya no está en la cola.");
+                };
+                if op == "queue_remove" {
+                    if self.db.current.as_deref() == Some(id) {
+                        return error("Cambia de canción para quitar esta pista de la cola.");
+                    }
+                    self.db.queue.remove(from);
+                } else {
+                    let Some(to) = cmd["to"]
+                        .as_u64()
+                        .and_then(|n| usize::try_from(n).ok())
+                        .filter(|&n| n < self.db.queue.len())
+                    else {
+                        return error("La posición de la cola ya no es válida.");
+                    };
+                    let entry = self.db.queue.remove(from);
+                    self.db.queue.insert(to, entry);
+                }
+                // Invalidate a queued crossfade callback, without restarting the audio.
+                self.transport_generation = self.transport_generation.wrapping_add(1);
             }
             "select" => {
                 if !self.db.tracks.iter().any(|t| t.id == id) {
@@ -367,10 +411,20 @@ impl Library {
             }
             "seek" | "tick" => {
                 let dur = self.current().map(|t| t.duration).unwrap_or(0);
-                self.db.position = cmd["position"]
+                let new_pos = cmd["position"]
                     .as_u64()
                     .unwrap_or_default()
                     .min(dur.saturating_sub(1));
+                if op == "tick" {
+                    if cmd["id"]
+                        .as_str()
+                        .is_some_and(|s| Some(s) != self.db.current.as_deref())
+                    {
+                        return json!({"type":"unchanged"});
+                    }
+                    self.record_tick(&cmd, new_pos);
+                }
+                self.db.position = new_pos;
                 if op == "seek" {
                     action = "seek"
                 }
@@ -412,6 +466,7 @@ impl Library {
             );
             return json!({"type":"time","position":self.db.position});
         }
+        self.transport_changed(op, action, previous.as_deref(), old_position);
         let save = op != "init" && (op != "filter" || cmd["sort"].is_string());
         let failed = save && self.save().is_err();
         if failed && op == "import" {

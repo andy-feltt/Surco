@@ -498,6 +498,11 @@ impl Playback {
             .is_some_and(|h| self.output.played >= h.at)
         {
             let Handoff { at, from, id } = self.handoff.take().unwrap();
+            // Atribuir el último bloque antes del fundido a la pista saliente.
+            let prior = self.base + (at - self.anchor) / PER_MS;
+            if prior > self.last_ms {
+                notify(AudioEvent::Time(generation, prior));
+            }
             self.base = 0;
             self.anchor = at;
             self.last_ms = (self.output.played - at) / PER_MS;
@@ -526,6 +531,9 @@ impl Playback {
                 break;
             }
             self.output.write(samples)?;
+        }
+        if self.output.queued == 0 && ms > self.last_ms {
+            notify(AudioEvent::Time(generation, ms));
         }
         Ok(self.output.queued == 0)
     }

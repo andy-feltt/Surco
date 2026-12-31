@@ -1,10 +1,10 @@
-# Surco 1.6.1 para Windows x64
+# Surco 1.8.0 para Windows x64
 
-La versión 1.6.1 incluye el servidor que permite a los televisores LG reproducir las pistas compartidas directamente por HTTP. Si ya usas Surco 1.6.0 en Android, puedes mantener esa instalación.
+Surco 1.8.0 incorpora estadísticas por equipo, vinculación por QR y mejoras en la sincronización de letras. En Windows también puedes dejar una ventana pequeña sobre otras aplicaciones. Para usar todas las novedades en el teléfono y la TV, actualiza también esas aplicaciones a 1.8.0.
 
 ## Empezar
 
-1. Extrae **Surco-PC.zip** o el paquete conjunto que elegiste. **Surco-1.6.1-Windows-Android.zip** incluye la aplicación de Android y **Surco-1.6.1-Windows-Android-LG.zip** añade también la de TV. Mantén juntos `SurcoPC/Surco.exe`, `WebView2Loader.dll` y la subcarpeta `Servidor`. Si estás actualizando, cierra el reproductor anterior. Si iniciaste el servidor desde una consola, ciérralo con **Ctrl+C**.
+1. Extrae **Surco-PC.zip** o el paquete conjunto que elegiste. **Surco-1.8.0-Windows-Android.zip** incluye la aplicación de Android y **Surco-1.8.0-Windows-Android-LG.zip** añade también la de TV. Mantén juntos `SurcoPC/Surco.exe`, `WebView2Loader.dll` y la subcarpeta `Servidor`. Si estás actualizando, cierra el reproductor anterior. Si iniciaste el servidor desde una consola, ciérralo con **Ctrl+C**.
 2. Abre **Surco.exe**. El reproductor arranca en pausa con tres canciones originales de muestra. Pulsa el botón de reproducción o el vinilo para escuchar.
 3. Pulsa **Importar** o arrastra uno o varios archivos Ogg Opus a la ventana. Surco acepta audio Opus de uno o dos canales en archivos `.opus`, `.ogg` o `.oga`. Una extensión Ogg también puede contener otros códecs, como Vorbis, que este reproductor no admite.
 4. Busca por canción, artista o álbum. Puedes filtrar por favoritas, descargadas o locales y ordenar por fecha de incorporación, título, artista o duración. El botón de cola de la barra inferior muestra la secuencia actual.
@@ -16,6 +16,22 @@ El programa utiliza Rust para procesar el audio, gestionar la biblioteca y comun
 En **Windows**, usa la barra inferior para repetir, cambiar de pista, pausar, activar el modo aleatorio y mostrar la letra. Pulsa el icono de diálogo junto al volumen o la tecla **L** para alternar entre la letra y el vinilo. Los controles se mantienen en su lugar mientras cambia la vista.
 
 El botón de panel junto a Ajustes o la tecla **B** ocultan y muestran la biblioteca. Surco recuerda tu elección. Al buscar una canción se abre la lista. Para ampliar la letra, oculta la lista y activa la pantalla completa con **F11** o el botón de las cuatro esquinas. Pulsa **Esc** para volver a la ventana.
+
+## Gestos y cola
+
+En la imagen del reproductor, arrastra hacia la **izquierda** para pasar a la siguiente canción o hacia la **derecha** para volver a la anterior. Un clic reproduce o pausa. Mantén pulsado o haz clic derecho para personalizar el reproductor.
+
+1. Pulsa el contador junto al artista o el icono de cola en la barra inferior.
+2. Arrastra el asa de una fila hacia arriba o abajo. También puedes hacer clic en el asa para elegir **Subir una posición** o **Bajar una posición**.
+3. Para quitar una pista, desliza la fila hacia un lado o pulsa su **×**. El archivo se conserva en la biblioteca. Puedes mover la pista actual, pero debes cambiar de canción antes de quitarla.
+
+Con el teclado, usa **Tab** para enfocar el asa, **↑** o **↓** para mover la canción y **Supr** para quitarla. Para escuchar otra pista conservando el orden editado, selecciónala desde la cola. Elegir una canción en la biblioteca genera otra cola con los filtros y el orden de esa vista.
+
+## Minirreproductor flotante
+
+Pulsa **Minirreproductor flotante** en la barra superior o **Ctrl + Mayús + M**. La música sigue sonando y la ventana queda sobre las demás. Arrástrala por la portada o el título para colocarla donde quieras. Puedes cambiar de pista, pausar, marcar favoritas, repetir, activar el modo aleatorio y saltar a otro punto de la canción con la barra de progreso.
+
+Pulsa **Esc**, el botón **Volver al reproductor** o el mismo atajo para recuperar la ventana anterior con su tamaño y posición. La **×** cierra Surco. Si un juego en pantalla completa exclusiva oculta la ventana, prueba el modo de ventana sin bordes del juego.
 
 ## Crossfade
 
@@ -40,11 +56,38 @@ Si haces cambios sin conexión, se envían al volver a conectar. Si editas la mi
 
 Para probar el seguimiento sin Internet, elige **Marea baja** de **Isla Norte**, pulsa el icono de diálogo y abre `demo/Marea-baja.lrc` del paquete. Es un texto de ejemplo escrito al compás de la pista instrumental.
 
-## Vincular Windows y Android
+## Estadísticas
+
+Pulsa el icono de barras junto a Descargas. Consulta el [ejemplo con datos de prueba](../Capturas-PC/Windows-1.8-Estadisticas.png).
+
+El historial comienza en esta versión. Puedes ver el total de horas y minutos, los artistas que más escuchas, los géneros predominantes, las canciones más reproducidas y las que más saltas. El gráfico de 24 horas usa la hora local de cada equipo. La evolución mensual resume los últimos 24 meses con actividad. Elige un dispositivo para consultar sus cifras por separado.
+
+- El tiempo avanza con el audio. Una pausa o un salto en la barra de progreso no añade minutos.
+- Una reproducción cuenta al escuchar 30 segundos o la mitad de la pista, lo que ocurra antes. Cambiar manualmente de pista antes del 90 % cuenta como salto si ya se escuchó parte de la canción.
+- Los artistas y los géneros se ordenan por tiempo de escucha. Las canciones sin etiqueta de género sí cuentan en el tiempo total.
+- Cada equipo conserva su historial mientras esté sin conexión. Con la sincronización activa comparte sus totales con los equipos vinculados. Reintentar una sincronización conserva el recuento correcto.
+
+## Letras importadas
+
+Las letras de archivo se intercambian antes de copiar los audios pendientes. Surco comparte el texto, las marcas de tiempo y el ajuste manual en la misma edición. Al importar el mismo archivo de audio en dos equipos, pueden existir dos entradas en la biblioteca. El servidor comprueba si los archivos son idénticos antes de compartir la letra entre ambas entradas. Si son grabaciones o codificaciones diferentes, importa la letra en la pista que utilizas.
+
+Para comprobar el intercambio, importa un LRC, ajusta medio segundo, pulsa **Sincronizar ahora** y abre la misma pista en el otro dispositivo. Un TXT sin marcas de tiempo se comparte como texto y no sigue automáticamente la voz.
+
+## Vincular por QR
+
+1. Conecta los dos equipos a la misma red privada. Abre **Ajustes → Sincronización con Android y TV** en Windows y activa **Sincronizar biblioteca**.
+2. Pulsa **Vincular Android con QR**. En Android, abre **Ajustes → Vincular por QR**. Apunta la cámara al código de la PC o pulsa **Abrir imagen** para leerlo desde una captura.
+3. Confirma **Vincular y sincronizar** para compartir la biblioteca, las letras y las estadísticas. Puedes elegir **Solo descargas** si prefieres mantenerlos en el teléfono.
+
+El QR contiene la clave de acceso. Evita compartirlo o dejar capturas accesibles. Si usas el servidor de consola, pulsa **Buscar PC** en el teléfono e introduce la clave que aparece en Windows.
+
+Si cambia la IP, Android busca la PC en la red y verifica su identidad con la clave guardada. La búsqueda usa UDP 38787. Si la red bloquea las solicitudes de difusión, vuelve a escanear el QR o introduce la dirección nueva. La biblioteca utiliza HTTP local, normalmente en el puerto TCP 8787.
+
+## Vincular Windows y Android manualmente
 
 1. Instala **Surco.apk** sobre la instalación anterior de Android para conservar la biblioteca. Descarga y extrae la nueva versión de Windows en una carpeta completa. Cierra la versión anterior del reproductor y del servidor antes de abrir la nueva.
 2. Conecta ambos equipos a la misma red privada de confianza. En **Surco para Windows → Ajustes**, activa **Sincronizar biblioteca**. Espera a que aparezca la dirección y pulsa el ojo para ver la clave. Si Windows pide permiso, limita el acceso a la red privada.
-3. En **Surco para Android → Ajustes**, copia la dirección y la clave de la PC. Pulsa **Conectar**, activa **Sincronizar biblioteca** y confirma el intercambio. Si cambias la dirección o la clave, vuelve a activar la opción en Android.
+3. En **Surco para Android → Ajustes**, copia la dirección y la clave de la PC. Pulsa **Conectar**, activa **Sincronizar biblioteca** y confirma el intercambio. Si cambias la clave, vuelve a vincular la PC en Android.
 4. Mantén Surco abierto en Windows y la app visible en Android durante el primer intercambio. **Sincronizar ahora** permite adelantar la próxima comprobación. Al volver a abrir las apps, se retoman los cambios pendientes.
 
 Surco comparte las descargas, los archivos Opus importados, las favoritas, las letras y sus ajustes de tiempo. El intercambio va en ambas direcciones. Se transfieren los archivos completos para escuchar sin conexión. Se conservan la cola, el orden, el tema y la posición de escucha propios de cada equipo. Cada comprobación consulta los cambios del servidor. El mensaje de conexión en la PC indica que el servidor está listo, y el teléfono muestra cuándo terminó su último intercambio.
@@ -57,8 +100,8 @@ Surco comparte las descargas, los archivos Opus importados, las favoritas, las l
 
 ## Vincular un televisor LG
 
-1. En un LG con **webOS TV 6 o posterior**, instala Surco siguiendo la guía `tv/Instalar.md` de **Surco-1.6.1-Windows-Android-LG.zip**. Para actualizar la app de TV, vuelve a ejecutar **Instalar en LG.cmd** con el IPK de la versión 1.6.1. Puedes vincular el televisor directamente con Windows sin usar un teléfono.
-2. Conecta ambos equipos a la misma red privada de confianza. Cierra las versiones anteriores del servidor. En Surco 1.6.1 para Windows, abre **Ajustes → Sincronización con Android y TV** y activa **Sincronizar biblioteca**. Pulsa el ojo para ver la clave.
+1. En un LG con **webOS TV 6 o posterior**, instala Surco siguiendo la guía `tv/Instalar.md` de **Surco-1.8.0-Windows-Android-LG.zip**. Para actualizar la app de TV, vuelve a ejecutar **Instalar en LG.cmd** con el IPK de la versión 1.8.0. Puedes vincular el televisor directamente con Windows sin usar un teléfono.
+2. Conecta ambos equipos a la misma red privada de confianza. Cierra las versiones anteriores del servidor. En Surco 1.8.0 para Windows, abre **Ajustes → Sincronización con Android y TV** y activa **Sincronizar biblioteca**. Pulsa el ojo para ver la clave.
 3. En la TV abre **Vincular PC**, introduce la dirección y la clave de la PC y pulsa **Conectar**. Deja abierta la aplicación de Windows mientras escuchas la biblioteca compartida.
 
 Al elegir una pista compartida en la TV, el servidor usa FFmpeg con `libmp3lame` para generar en memoria un MP3 estéreo a 192 kb/s. El original Opus permanece intacto. La conversión puede tardar unos segundos. El reproductor de webOS recibe una dirección temporal para esa canción que permite pedir segmentos del MP3 al avanzar o retroceder. El límite de 64 MiB por pista se aplica al MP3 generado para la TV.
@@ -67,7 +110,11 @@ El corazón de la TV comparte las favoritas con Windows y Android. Para leer los
 
 ## Apariencia
 
-En **Ajustes → Tema** puedes elegir **Oscuro**, **Claro** o **Sistema**. El modo oscuro viene seleccionado al instalar la actualización. El ajuste se guarda por separado en cada dispositivo.
+En **Ajustes → Personalizar reproductor**, elige **Tocadiscos**, **Casete**, **CD** o **Portada**. Puedes ver los cambios antes de cerrar con **Listo** y recuperar el aspecto inicial con **Restablecer**.
+
+- En **Tocadiscos**, combina un vinilo negro, transparente, rojo, blanco, multicolor o ilustrado con una base clásica, moderna, de madera, metálica o minimalista. Activa **Portada en el disco** para colocar la imagen de la canción en la etiqueta central.
+- **Colores de la portada** adapta el fondo y los detalles a la imagen de la pista. Con **Negro OLED** se conservan los acentos de color sobre fondo negro.
+- Elegir **Oscuro**, **Claro** o **Sistema** en **Ajustes → Tema** desactiva **Negro OLED**. Cada dispositivo conserva su propia configuración.
 
 ## Descargar
 
@@ -93,6 +140,9 @@ Al activar la sincronización en Windows, Surco inicia automáticamente el servi
 | M | Silenciar o recuperar el volumen |
 | L | Mostrar la letra o volver al vinilo |
 | B | Mostrar u ocultar la biblioteca |
+| Ctrl + Mayús + M | Entrar o salir del minirreproductor flotante |
+| ↑ y ↓ con el asa de la cola enfocada | Mover la canción |
+| Supr en la cola | Quitar la canción seleccionada de la cola |
 | F11 | Activar o desactivar la pantalla completa |
 | Ctrl + F | Buscar |
 | Ctrl + O | Importar archivos |
@@ -115,6 +165,6 @@ Si el servicio no arranca, verifica la carpeta Servidor y las herramientas anter
 
 Desde la raíz del código extraído, con Rust estable para Windows x64, Python 3 y PowerShell, ejecuta `.\pc\compilar.ps1 -ReconstruirServidor`. Las pruebas del servidor necesitan las herramientas de descarga anteriores y FFmpeg con `libmp3lame`. Con el destino GNU, el script del servidor prepara las herramientas de MinGW en el proyecto. Con MSVC, abre PowerShell desde un entorno con el compilador de C++ y el SDK de Windows, incluido `rc.exe`. La primera compilación requiere Internet.
 
-El script ejecuta las pruebas del motor y la aplicación. También puedes ejecutar `.\Surco-1.6.1\SurcoPC\Surco.exe --prueba` para comprobar la interfaz integrada, WinMM a volumen cero, las importaciones y la conexión al servicio con datos temporales en `%TEMP%\Surco-Prueba-<PID>`. El resultado se escribe en `resultado.txt`. Para comprobar la transferencia completa sin depender de Internet, la prueba usa una canción de muestra en la caché temporal del servidor.
+El script ejecuta las pruebas del motor y la aplicación. También puedes ejecutar `.\Surco-1.8.0\SurcoPC\Surco.exe --prueba` para comprobar la interfaz integrada, WinMM a volumen cero, las importaciones y la conexión al servicio con datos temporales en `%TEMP%\Surco-Prueba-<PID>`. El resultado se escribe en `resultado.txt`. Para comprobar la transferencia completa sin depender de Internet, la prueba usa una canción de muestra en la caché temporal del servidor.
 
 Las licencias de las dependencias, las fuentes tipográficas y los componentes del servidor se incluyen en la distribución.

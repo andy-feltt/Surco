@@ -50,10 +50,12 @@ function createPlayback(el, hooks) {
     }
     report();
   }
-  function get(path,post) {
+  async function get(path,post) {
+    const pc=hooks.peer(), ticket=serial;
+    if (!pc) throw Error('Vincula la PC para reproducir esta canción.');
+    await hooks.verifyPeer(pc);
+    if (!active(ticket) || pc!==hooks.peer()) throw Error('La conexión cambió.');
     return new Promise((resolve,reject)=>{
-      const pc=hooks.peer();
-      if (!pc) return reject(Error('Vincula la PC para reproducir esta canción.'));
       const xhr=new XMLHttpRequest();
       xhr.open(post?'POST':'GET',pc.host+path);
       xhr.responseType=post?'json':'arraybuffer';

@@ -31,6 +31,27 @@ window.addEventListener('DOMContentLoaded',async()=>{
    await until(()=>Number(sel('#seek').value)>34100,'búsqueda de audio');
    click('footer [data-act="toggle"]');
    await until(()=>!document.body.classList.contains('playing'),'pausa');
+   click('nav [data-go="listening"]');
+   await until(()=>sel('#listenReport').offsetHeight&&sel('#listenHours').childElementCount===24,'estadísticas de escucha');
+   if(sel('#listenScope').options.length!==2||!sel('#listenScope').options[1].textContent.includes('Windows')||
+      !sel('#listenArtists').textContent.includes('Isla Norte')||sel('#listenTotal').title!=='0 min')
+     throw Error('estadísticas de audio real sin sumar la búsqueda');
+   click('#listening [data-act=closePanel]');
+   const beforeFloat=[innerWidth,innerHeight,sel('#floatSeek').value];
+   click('#miniToggle');
+   await until(()=>document.body.dataset.pinned==='true'&&document.body.classList.contains('floating')&&
+     sel('#floatSeek').offsetWidth&&innerWidth<430&&innerHeight<200,'ventana flotante nativa');
+   if(sel('#floatSeek').value!==beforeFloat[2]||sel('main').offsetHeight)throw Error('tiempo del minirreproductor');
+   click('#floatExpand');
+   await until(()=>document.body.dataset.pinned==='false'&&!document.body.classList.contains('floating')&&
+     Math.abs(innerWidth-beforeFloat[0])<=1&&Math.abs(innerHeight-beforeFloat[1])<=1,'restaurar minirreproductor');
+   click('#queue');
+   click('#queueSongs .queueGrip[data-id=demo2]');click('#sheet [data-act=queueDown]');
+   await until(()=>sel('#queueSongs .row:last-child .choose')?.dataset.id==='demo2','mover en la cola');
+   click('#queueSongs .queueRemove[data-id=demo2]');
+   await until(()=>document.querySelectorAll('#queueSongs .choose').length===2,'quitar de la cola');
+   click('#queueList [data-act=closePanel]');
+   if(document.querySelectorAll('#songs .row').length!==3||sel('#seek').value!==beforeFloat[2])throw Error('preservar biblioteca y posición');
    click('#lyricToggle');
    const cue=i=>sel('#lyricLines [aria-current=true]')?.dataset.index===String(i);
    await until(()=>cue(6)&&sel('#lyrics').offsetHeight&&!sel('#deck').offsetHeight,'letra sincronizada');
@@ -83,6 +104,10 @@ window.addEventListener('DOMContentLoaded',async()=>{
    await until(()=>sel('#syncLight').classList.contains('on')&&sel('#syncAddress').textContent.startsWith('http://127.0.0.1:'),'vincular');
    click('[data-act="revealCode"]');
    if(!/^[a-f0-9]{12}$/.test(sel('#syncCode').textContent))throw Error('código de enlace');
+   click('#pairShow');
+   await until(()=>sel('#pairDialog').open&&sel('#pairCanvas').width>=150&&sel('#pairCanvas').offsetHeight,'QR de vinculación');
+   click('#pairClose');
+   if(sel('#pairCanvas').width!==0||sel('#pairDialog').open)throw Error('ocultar código QR');
    click('#syncNow');
    await until(()=>!sel('#syncNow').disabled,'reintento de sincronización');
    click('#linkToggle');
@@ -101,6 +126,6 @@ window.addEventListener('DOMContentLoaded',async()=>{
      click('#deck');
      if(sel('#title').textContent!=='Luz de paso')throw Error('Archivo de prueba incorrecto');
    }
-   result('OK · WebView2, portada, biblioteca, favoritas, filtro, audio Opus silenciado, avance, pausa, letra sincronizada, panel lateral, pantalla completa nativa, restaurar ventana, salto por verso, ajuste persistente, crossfade, importación, temas, vínculo local, ajustes, transferencia local y reproducción de la pista transferida.');
+   result('OK · Estadísticas de audio, QR de vinculación, minirreproductor flotante nativo, cola editable, WebView2, portada, biblioteca, favoritas, filtro, audio Opus silenciado, avance, pausa, letra sincronizada, panel lateral, pantalla completa nativa, restaurar ventana, salto por verso, ajuste persistente, crossfade, importación, temas, vínculo local, ajustes, transferencia local y reproducción de la pista transferida.');
  }catch(e){result('ERROR · '+e.message)}
 });

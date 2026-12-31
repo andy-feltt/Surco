@@ -17,7 +17,7 @@ import org.json.JSONObject;
 final class Ui {
     final MainActivity host;
     final Typeface pixel, mono, bold, press;
-    final boolean dark;
+    final boolean dark, oled;
     final int paper, ink, onInk, muted, line, panel, field, outline, wave, good, warn, bad;
     final LruCache<String,Bitmap> cache=new LruCache<String,Bitmap>(24*1024*1024) {
         @Override protected int sizeOf(String k,Bitmap b){ return b.getAllocationByteCount(); }
@@ -34,13 +34,14 @@ final class Ui {
     Ui(MainActivity context,boolean dark){
         host=context;
         this.dark=dark;
-        paper=dark?0xff151619:0xffe7e7e7;
+        oled="oled".equals(host.getSharedPreferences("surco",0).getString("theme","dark"));
+        paper=oled?Color.BLACK:dark?0xff151619:0xffe7e7e7;
         ink=dark?0xfff2f1ed:0xff0b0b0b;
         onInk=dark?0xff121316:0xffffffff;
         muted=dark?0xffbfc1c8:0xff444444;
         line=dark?0xff45474f:0xffbdbdbd;
-        panel=dark?0xff25272c:0xffd6d6d6;
-        field=dark?0xff202227:0xfff8f8f8;
+        panel=oled?Color.BLACK:dark?0xff25272c:0xffd6d6d6;
+        field=oled?0xff111111:dark?0xff202227:0xfff8f8f8;
         outline=dark?0xff797c87:0xff828282;
         wave=dark?0xff71747f:0xff818181;
         good=dark?0xff73d5a3:0xff15794c;
@@ -56,7 +57,7 @@ final class Ui {
         int edge=dp(4);
         choices.setPadding(edge,edge,edge,edge);
         String selected=host.getSharedPreferences("surco",0).getString("theme","dark");
-        String[] modes={"light","dark","system"}, labels={"Claro","Oscuro","Sistema"};
+        String[] modes={"light","dark","oled","system"}, labels={"Claro","Oscuro","OLED","Sistema"};
         for(int i=0;i<modes.length;i++){
             String mode=modes[i];
             boolean active=mode.equals(selected);
@@ -156,6 +157,26 @@ final class Ui {
                 if(bmp==null)return;
                 cache.put(key,bmp);
                 v.post(()->{if(key.equals(v.getTag(ART_TAG)))v.setImageBitmap(bmp);});
+            }catch(IOException ignored){}
+        });
+    }
+    // Separate from the small list thumbnails. Only the active song needs a large image.
+    void playerCover(JSONObject track,java.util.function.Consumer<Bitmap> ready){
+        if(track==null)return;
+        String id=track.optString("id");
+        if(!id.startsWith("demo")&&!track.optBoolean("cover"))return;
+        images.execute(()->{
+            BitmapFactory.Options opts=new BitmapFactory.Options();
+            opts.inJustDecodeBounds=true;
+            try(InputStream in=cover(id)){BitmapFactory.decodeStream(in,null,opts);}
+            catch(IOException ignored){return;}
+            if(opts.outWidth<=0||opts.outHeight<=0)return;
+            opts.inJustDecodeBounds=false;
+            opts.inSampleSize=1;
+            while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>1024)opts.inSampleSize*=2;
+            try(InputStream in=cover(id)){
+                Bitmap image=BitmapFactory.decodeStream(in,null,opts);
+                if(image!=null)host.runOnUiThread(()->{if(!host.isDestroyed())ready.accept(image);});
             }catch(IOException ignored){}
         });
     }

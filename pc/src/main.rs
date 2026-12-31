@@ -11,11 +11,11 @@ use player::Task;
 use serde_json::{json, Value};
 use std::{env, fs, io, path::PathBuf, sync::Arc, thread};
 use tao::{
-    dpi::LogicalSize,
+    dpi::{LogicalSize, PhysicalPosition, PhysicalSize},
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder},
     platform::windows::{IconExtWindows, WindowBuilderExtWindows},
-    window::{Fullscreen, Icon, WindowBuilder},
+    window::{Fullscreen, Icon, Window, WindowBuilder},
 };
 use wry::{
     DragDropEvent, NewWindowResponse, WebContext, WebView, WebViewBuilder, WebViewBuilderExtWindows,
@@ -23,6 +23,92 @@ use wry::{
 
 const TITLE: &str = "Surco";
 const INDEX: &str = "surco://localhost/index.html";
+const MIN_SIZE: LogicalSize<f64> = LogicalSize::new(730., 530.);
+const FLOAT_SIZE: LogicalSize<f64> = LogicalSize::new(378., 146.);
+
+// Una sola ventana y un solo reproductor. Guardar primero la geometría normal
+// permite volver de un minirreproductor incluso si se abrió desde pantalla completa.
+struct Placement {
+    position: Option<PhysicalPosition<i32>>,
+    size: PhysicalSize<u32>,
+    maximized: bool,
+    fullscreen: Option<Fullscreen>,
+}
+
+#[derive(Default)]
+struct Floating {
+    original: Option<Placement>,
+    last_position: Option<PhysicalPosition<i32>>,
+}
+
+impl Floating {
+    fn set(&mut self, window: &Window, on: bool) {
+        if on == self.original.is_some() {
+            return;
+        }
+        if on {
+            let monitor = window.current_monitor();
+            let fullscreen = window.fullscreen();
+            if fullscreen.is_some() {
+                window.set_fullscreen(None);
+            }
+            let maximized = window.is_maximized();
+            if maximized {
+                window.set_maximized(false);
+            }
+            self.original = Some(Placement {
+                position: window.outer_position().ok(),
+                size: window.inner_size(),
+                maximized,
+                fullscreen,
+            });
+            window.set_min_inner_size(None::<LogicalSize<f64>>);
+            window.set_decorations(false);
+            window.set_resizable(false);
+            window.set_maximizable(false);
+            window.set_inner_size(FLOAT_SIZE);
+            let saved = self.last_position.filter(|p| {
+                window.available_monitors().any(|m| {
+                    let origin = m.position();
+                    let size = FLOAT_SIZE.to_physical::<i32>(m.scale_factor());
+                    p.x >= origin.x && p.y >= origin.y
+                        && p.x + size.width <= origin.x + m.size().width as i32
+                        && p.y + size.height <= origin.y + m.size().height as i32
+                })
+            });
+            if let Some(pos) = saved {
+                window.set_outer_position(pos);
+            } else if let Some(m) = monitor {
+                let scale = m.scale_factor();
+                let origin = m.position();
+                let size = FLOAT_SIZE.to_physical::<i32>(scale);
+                window.set_outer_position(PhysicalPosition::new(
+                    origin.x + (m.size().width as i32 - size.width - (24. * scale) as i32).max(0),
+                    origin.y + (m.size().height as i32 - size.height - (78. * scale) as i32).max(0),
+                ));
+            }
+            window.set_always_on_top(true);
+        } else if let Some(old) = self.original.take() {
+            self.last_position = window.outer_position().ok();
+            window.set_always_on_top(false);
+            window.set_decorations(true);
+            window.set_resizable(true);
+            window.set_maximizable(true);
+            if let Some(position) = old.position {
+                window.set_outer_position(position);
+            }
+            window.set_min_inner_size(Some(MIN_SIZE));
+            window.set_inner_size(old.size);
+            if old.maximized {
+                window.set_maximized(true);
+            }
+            if old.fullscreen.is_some() {
+                window.set_fullscreen(old.fullscreen);
+            }
+        }
+    }
+}
+
 fn local_uri(uri: &str) -> bool {
     matches!(
         uri,
@@ -109,7 +195,7 @@ fn start(test: bool) -> Result<(), Box<dyn std::error::Error>> {
         .with_theme(Some(tao::window::Theme::Dark))
         .with_window_icon(Icon::from_resource(1, None).ok())
         .with_inner_size(size)
-        .with_min_inner_size(LogicalSize::new(730., 530.))
+        .with_min_inner_size(MIN_SIZE)
         .with_drag_and_drop(false)
         .with_focused(!test)
         .with_visible(!test)
@@ -238,6 +324,7 @@ fn start(test: bool) -> Result<(), Box<dyn std::error::Error>> {
     let mut handle = Some(thread);
     let lyric_events = events.create_proxy();
     let mut test_status = 1;
+    let mut floating = Floating::default();
     events.run(move |event, _, flow| {
         let _keep = (&window, &lock, &ctx);
         let report_fullscreen = || {
@@ -245,6 +332,9 @@ fn start(test: bool) -> Result<(), Box<dyn std::error::Error>> {
                 &view,
                 &json!({"type":"fullscreen","value":window.fullscreen().is_some()}),
             );
+        };
+        let report_floating = |enabled: bool| {
+            notify(&view, &json!({"type":"floating","value":enabled,"top":window.is_always_on_top()}));
         };
         *flow = ControlFlow::Wait;
         match event {
@@ -273,7 +363,18 @@ fn start(test: bool) -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
             Event::UserEvent(Msg::Input(cmd)) => match cmd["op"].as_str().unwrap_or_default() {
-                "fullscreen" => {
+                "floating" => {
+                    if let Some(enabled) = cmd["value"].as_bool() {
+                        floating.set(&window, enabled);
+                    }
+                    report_fullscreen();
+                    report_floating(floating.original.is_some());
+                }
+                "float_drag" if floating.original.is_some() => {
+                    let _ = window.drag_window();
+                }
+                "float_close" if floating.original.is_some() => *flow = ControlFlow::Exit,
+                "fullscreen" if floating.original.is_none() => {
                     if let Some(enabled) = cmd["value"].as_bool() {
                         // Tao usa el monitor actual y restaura la posición y el estado
                         // maximizado de la ventana al salir del modo sin bordes.
@@ -292,6 +393,7 @@ fn start(test: bool) -> Result<(), Box<dyn std::error::Error>> {
                         let _ = proxy.send_event(Msg::Output(answer));
                     });
                 }
+                "pairQR" => link.show_qr(cmd["req"].as_u64().unwrap_or_default()),
                 "syncStatus" => link.status(),
                 "syncNow" => link.wake(),
                 "syncSet" => {
@@ -343,9 +445,11 @@ fn start(test: bool) -> Result<(), Box<dyn std::error::Error>> {
                     *flow = ControlFlow::Exit;
                 }
                 "init" | "toggle" | "next" | "prev" | "play" | "pause" | "select" | "session"
-                | "filter" | "seek" | "repeat" | "shuffle" | "favorite" | "remove" | "volume" | "crossfade" => {
+                | "filter" | "seek" | "repeat" | "shuffle" | "favorite" | "remove" | "volume" | "crossfade"
+                | "queue_move" | "queue_remove" | "stats" => {
                     if cmd["op"] == "init" {
                         report_fullscreen();
+                        report_floating(floating.original.is_some());
                     }
                     let changed = cmd["op"] == "favorite";
                     let _ = worker.send(Task::Ui(cmd));

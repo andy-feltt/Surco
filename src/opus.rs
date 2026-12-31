@@ -1,45 +1,41 @@
 //! Ogg Opus import. Read comments and the final granule, then sample
 //! short PCM windows to draw an inexpensive, track-specific overview.
+use super::cover::{field, number, picture};
 use super::Track;
-use base64::{engine::general_purpose::STANDARD, Engine};
 use ogg::PacketReader;
 use opus1::{Channels, OpusDecoder, SampleRate};
 use std::{
     fs::{self, File},
-    io::{BufReader, Read},
+    io::BufReader,
     path::Path,
 };
 
-fn number(buf: &mut &[u8], big: bool) -> Option<usize> {
-    let mut data = [0; 4];
-    buf.read_exact(&mut data).ok()?;
-    Some(if big {
-        u32::from_be_bytes(data)
-    } else {
-        u32::from_le_bytes(data)
-    } as usize)
-}
-fn field<'a>(buf: &mut &'a [u8], big: bool) -> Option<&'a [u8]> {
-    let len = number(buf, big)?;
-    let (out, rest) = buf.split_at_checked(len)?;
-    *buf = rest;
-    Some(out)
-}
-fn picture(value: &str, path: &Path) -> Option<()> {
-    if value.len() > 6_000_000 {
-        return None;
+pub(super) fn read_genre(path: &Path) -> Option<String> {
+    let file = File::open(path).ok()?;
+    let mut reader = PacketReader::new(BufReader::new(file));
+    reader.read_packet().ok()??;
+    let tags = reader.read_packet().ok()??;
+    let mut buf = tags.data.strip_prefix(b"OpusTags")?;
+    field(&mut buf, false)?;
+    let count = number(&mut buf, false)?;
+    for _ in 0..count.min(4096) {
+        let bytes = field(&mut buf, false)?;
+        if let Some((k, v)) = std::str::from_utf8(bytes)
+            .ok()
+            .and_then(|s| s.split_once('='))
+        {
+            if k.eq_ignore_ascii_case("genre") && !v.trim().is_empty() {
+                return Some(
+                    v.trim()
+                        .chars()
+                        .filter(|c| !c.is_control())
+                        .take(280)
+                        .collect(),
+                );
+            }
+        }
     }
-    let raw = STANDARD.decode(value).ok()?;
-    let mut b = raw.as_slice();
-    number(&mut b, true)?;
-    field(&mut b, true)?;
-    field(&mut b, true)?;
-    b = b.get(16..)?;
-    let img = field(&mut b, true)?;
-    if !img.starts_with(&[255, 216, 255]) && !img.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return None;
-    }
-    fs::write(path, img).ok()
+    None
 }
 fn comments(mut buf: &[u8], track: &mut Track, art: &Path) -> Option<()> {
     field(&mut buf, false)?;
@@ -61,7 +57,10 @@ fn comments(mut buf: &[u8], track: &mut Track, art: &Path) -> Option<()> {
             "TITLE" => track.title = text(),
             "ARTIST" => track.artist = text(),
             "ALBUM" => track.album = text(),
-            "METADATA_BLOCK_PICTURE" if !track.cover => track.cover = picture(v, art).is_some(),
+            "GENRE" if track.genre.as_deref() == Some("") => track.genre = Some(text()),
+            "METADATA_BLOCK_PICTURE" if !track.cover => {
+                track.cover = picture(v).is_some_and(|img| fs::write(art, img).is_ok())
+            }
             _ => {}
         }
     }
@@ -151,6 +150,7 @@ pub fn load(root: &Path, id: &str, filename: &str, added: u64) -> Option<Track> 
         title: fallback.chars().take(280).collect(),
         artist: "Artista desconocido".into(),
         album: String::new(),
+        genre: Some(String::new()),
         bytes,
         added,
         cover: false,

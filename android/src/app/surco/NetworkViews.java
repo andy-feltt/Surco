@@ -1,6 +1,7 @@
 package app.surco;
 
 import android.content.SharedPreferences;
+import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -38,6 +39,11 @@ final class NetworkViews {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final SharedPreferences prefs;
     private final LibrarySync sync;
+    private final LanLink lan;
+    private EditText address, key;
+    private TextView finding, disconnect;
+    private int discovery;
+    private boolean filling;
     private final Set<String> local = new HashSet<>(), saved = new HashSet<>();
     private final HashMap<String,String> problems = new HashMap<>();
     private String base, code, draft, link, job, status = "", issue = "", transfer = "";
@@ -61,6 +67,7 @@ final class NetworkViews {
         ui = host.ui;
         prefs = host.getSharedPreferences("surco_pc", 0);
         sync = Engine.get(host).sync;
+        lan = Engine.get(host).lan;
         base = prefs.getString("base", "");
         code = prefs.getString("code", "");
         draft = link = prefs.getString("link", "");
@@ -205,12 +212,28 @@ final class NetworkViews {
     }
     View settings(JSONObject state) {
         LinearLayout page = page("Ajustes", "close", "back", "Cerrar ajustes");
+        add(page, ui.button("Estadísticas de escucha", true, () -> host.go("stats")), 12);
         add(page, ui.title("Tema", 30), 16);
         add(page, ui.themeChoice(), 8);
+        add(page, ui.button("Personalizar reproductor", false, host::customize), 12);
+        add(page, hint("Desliza sobre el reproductor para cambiar de pista. Mantén pulsado para abrir las opciones."), 8);
         add(page, ui.title("Conectar con la PC", 30), 20);
-        add(page, hint("En Surco para Windows activa la sincronización en Ajustes. Con ambos equipos en la misma red, copia aquí la dirección y la clave. También puedes usar Iniciar servidor.cmd en la PC."), 6);
+        add(page, hint("En Windows activa la sincronización en Ajustes. Usa la misma red Wi-Fi. Surco volverá a buscar la PC si cambia su dirección."), 6);
+        LinearLayout pair = line();
+        flex(pair, ui.button("Vincular por QR", true, () -> {
+            keyboardOff();
+            discovery++;
+            host.startActivityForResult(new Intent(host, QrScanner.class), QrScanner.SCAN);
+        }));
+        pair.addView(new View(host), dp(8), 1);
+        flex(pair, ui.button("Buscar PC", false, this::searchPc));
+        add(page, pair, 12);
+        finding = hint("");
+        finding.setVisibility(View.GONE);
+        add(page, finding, 8);
         caption(page, "Dirección de la PC");
-        EditText address = field("http://192.168.1.2:8787", base, false, s -> {
+        address = field("http://192.168.1.2:8787", base, false, s -> {
+            if (filling) return;
             String server = s.replaceFirst("/+$", "");
             if (!server.isEmpty()) {
                 if (!server.contains("://")) server = "http://" + server;
@@ -218,14 +241,14 @@ final class NetworkViews {
             }
             if (!base.equals(server)) {
                 base = server;
-                changedSettings();
+                changedSettings(false);
             }
         });
         add(page, address, 6);
         caption(page, "Clave de conexión");
         LinearLayout secret = line();
-        EditText key = field("Clave que muestra la PC", code, true, s -> {
-            if (!code.equals(s)) { code = s; changedSettings(); }
+        key = field("Clave que muestra la PC", code, true, s -> {
+            if (!filling && !code.equals(s)) { code = s; changedSettings(prefs.getBoolean("proof", false)); }
         });
         flex(secret, key);
         secret.addView(ui.icon("eye", "Mostrar u ocultar la clave", () -> {
@@ -236,10 +259,13 @@ final class NetworkViews {
         add(page, secret, 6);
         key.setOnEditorActionListener((v, id, event) -> { connect(true); return true; });
         card(page, true);
+        disconnect = linkButton("Desvincular PC", this::forgetPc);
+        disconnect.setVisibility(configured() ? View.VISIBLE : View.GONE);
+        add(page, disconnect, 0);
         add(page, ui.button("Ir a descargas", true, () -> host.go("downloads")), 14);
         add(page, hint("La conexión local usa HTTP sin cifrar. Usa solo una red privada de confianza."), 9);
         add(page, ui.title("Sincronización", 30), 22);
-        add(page, hint("Comparte con la PC tus canciones, incluidas las importadas, tus favoritas, las letras y sus ajustes de tiempo. Se actualizan al abrir Surco y cada 15 segundos mientras la app esté visible."), 6);
+        add(page, hint("Comparte canciones, favoritas, letras importadas, ajustes de tiempo y estadísticas. Se actualizan al abrir Surco y cada 15 segundos mientras la app esté visible."), 6);
         syncToggle = option(page, "pc", "Sincronizar biblioteca", this::toggleSync);
         syncStatus = hint("");
         add(page, syncStatus, 9);
@@ -253,7 +279,7 @@ final class NetworkViews {
         add(page, ui.title("Reproducción", 30), 22);
         crossfadeControl(page);
         repeat = option(page, "repeat", "Repetir", () -> host.send("repeat"));
-        animate = option(page, "disc", "Girar vinilo", () -> {
+        animate = option(page, "disc", "Animar reproductor", () -> {
             host.toggleMotion();
             animate.setText(host.motion() ? "Sí" : "No");
         });
@@ -262,12 +288,147 @@ final class NetworkViews {
         add(page, stats, 9);
         add(page, ui.button("Importar archivos Opus", false, () -> host.send("pick")), 14);
         add(page, hint("Las canciones se guardan en este teléfono para escuchar sin conexión. Desinstalar Surco elimina sus copias."), 10);
-        TextView credit = hint("SURCO   1.6.0   /   RUST + OPUS");
+        TextView credit = hint("SURCO   1.8.0   /   RUST + OPUS");
         credit.setGravity(Gravity.CENTER);
         add(page, credit, 26);
         if (state != null) update(state);
+        if (base.isEmpty() && code.isEmpty()) searchPc();
         return page;
     }
+
+    private void discoveryStatus(String text) {
+        if (finding == null) return;
+        finding.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+        finding.setText(text);
+        finding.setOnClickListener(null);
+        finding.setTextColor(ui.muted);
+    }
+
+    private void searchPc() {
+        keyboardOff();
+        int round = ++discovery;
+        discoveryStatus("Buscando Surco en esta red…");
+        lan.search(found -> {
+            if (destroyed || round != discovery || finding == null || !finding.isAttachedToWindow()) return;
+            if (found.isEmpty()) {
+                discoveryStatus("No encontramos una PC. Puedes escanear el QR o escribir los datos.");
+                return;
+            }
+            if (found.size() == 1 && base.isEmpty() && code.isEmpty()) {
+                chooseAddress(found.get(0));
+                return;
+            }
+            if (found.contains(base) && configured()) {
+                discoveryStatus("Tu PC está en esta red.");
+                connect(true);
+                if (found.size() == 1) return;
+            }
+            discoveryStatus("Elige una PC para vincular.");
+            ui.dialog().setTitle("PC en esta red")
+                    .setItems(found.toArray(new String[0]), (d, i) -> chooseAddress(found.get(i)))
+                    .setNegativeButton("Cancelar", null).show();
+        });
+    }
+
+    private void chooseAddress(String value) {
+        if (value.equals(base) && configured()) { connect(true); return; }
+        if (configured()) {
+            // The saved key can prove the same PC after DHCP moves it. Never
+            // send this key to a PC just because it appeared in a broadcast.
+            int round = ++discovery;
+            discoveryStatus("Comprobando si es tu PC…");
+            lan.verifyPair(new LanLink.Pair(value, code), actual -> {
+                if (destroyed || discovery != round || !finding.isAttachedToWindow()) return;
+                if (actual != null && actual.equals(value)) {
+                    discoveryStatus("Se encontró tu PC. Actualizando la dirección…");
+                    connect(true);
+                } else {
+                    ui.dialog().setTitle("¿Cambiar de PC?")
+                            .setMessage("Esta PC necesita otra clave. Para vincularla se detendrá la sincronización con la anterior.")
+                            .setPositiveButton("Cambiar", (d, which) -> suggest(value))
+                            .setNegativeButton("Cancelar", null).show();
+                }
+            });
+        } else suggest(value);
+    }
+
+    private void suggest(String value) {
+        if (configured()) clearRemoteHistory();
+        fillPair(value, "");
+        changedSettings(true);
+        discoveryStatus("PC encontrada. Escribe la clave que aparece en Windows.");
+    }
+
+    void pair(String text) {
+        LanLink.Pair pair = LanLink.parseQr(text);
+        if (pair == null) { host.toast("Este QR no es de Surco."); return; }
+        int round = ++discovery;
+        discoveryStatus("Comprobando el QR con tu PC…");
+        lan.verifyPair(pair, actual -> {
+            if (destroyed || discovery != round || finding == null || !finding.isAttachedToWindow()) return;
+            if (actual == null) {
+                discoveryStatus("No pudimos verificar la PC. Revisa la red y vuelve a mostrar el QR en Windows.");
+                return;
+            }
+            discoveryStatus("");
+            ui.dialog().setTitle("¿Vincular con esta PC?")
+                    .setMessage(actual + "\n\nAl sincronizar compartirás canciones, favoritas, letras y estadísticas con los equipos vinculados. Usa solo tu red privada.")
+                    .setPositiveButton("Vincular y sincronizar", (d, i) -> acceptPair(actual, pair.key, true))
+                    .setNeutralButton("Solo descargas", (d, i) -> acceptPair(actual, pair.key, false))
+                    .setNegativeButton("Cancelar", null).show();
+        });
+    }
+
+    private void acceptPair(String value, String secret, boolean share) {
+        if (sync.enabled()) sync.enable(false);
+        if (!secret.equals(code)) clearRemoteHistory();
+        fillPair(value, secret);
+        changedSettings(true);
+        if (share) sync.enable(true);
+        drawSync();
+        connect(false);
+        discoveryStatus("QR verificado. " + (share ? "Sincronización activada." : "Solo descargas."));
+    }
+
+    private void clearRemoteHistory() {
+        host.send("stats_apply", "data", Engine.json("devices", new JSONArray()));
+    }
+
+    private void forgetPc() {
+        ui.dialog().setTitle("¿Desvincular la PC?")
+                .setMessage("Se olvidarán la clave, las transferencias pendientes y las estadísticas de otros equipos. Conservarás la música, las letras y las estadísticas de este teléfono.")
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Desvincular", (d, i) -> {
+                    sync.enable(false);
+                    forget();
+                    clearRemoteHistory();
+                    fillPair("", "");
+                    changedSettings(false);
+                    drawSync();
+                }).show();
+    }
+
+    private void fillPair(String value, String secret) {
+        base = value;
+        code = secret;
+        filling = true;
+        if (address != null) address.setText(value);
+        if (key != null) {
+            key.setTransformationMethod(PasswordTransformationMethod.getInstance());
+            key.setText(secret);
+        }
+        filling = false;
+    }
+
+    void onAddress(String value) {
+        if (!value.equals(prefs.getString("base", "")) || !code.equals(prefs.getString("code", ""))) return;
+        if (!value.equals(base)) {
+            fillPair(value, code);
+            discoveryStatus("Tu PC cambió de dirección. Ya se actualizó.");
+        }
+        drawConnection();
+    }
+
     private void toggleSync() {
         keyboardOff();
         if (sync.enabled()) {
@@ -280,7 +441,7 @@ final class NetworkViews {
             return;
         }
         ui.dialog().setTitle("¿Compartir tu biblioteca?")
-                .setMessage("Surco enviará tus canciones, incluidos los archivos locales importados, tus favoritas, las letras y sus ajustes de tiempo a " + base
+                .setMessage("Surco enviará tus canciones, incluidos los archivos locales importados, tus favoritas, las letras, sus ajustes de tiempo y tus estadísticas a " + base
                         + ". Descargará las canciones que falten en el teléfono.\n\nLos equipos con acceso al servidor podrán recibir esas copias. Desactivar la sincronización o quitar una canción del teléfono conserva las copias de los demás equipos.")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Activar", (d, i) -> {
@@ -373,7 +534,7 @@ final class NetworkViews {
     }
     private void refreshConnection() {
         if (!destroyed && notice != null && notice.isAttachedToWindow()) {
-            if (notice.isShown() && configured() && connected && !running()) connect(false);
+            if (notice.isShown() && configured() && !running() && !sync.enabled()) connect(false);
             main.postDelayed(refresh, 30000);
         }
     }
@@ -408,7 +569,10 @@ final class NetworkViews {
         button.setOnClickListener(v -> tap.run());
         return button;
     }
-    private void changedSettings() {
+    private void changedSettings(boolean proof) {
+        discovery++;
+        discoveryStatus("");
+        if (disconnect != null) disconnect.setVisibility(configured() ? View.VISIBLE : View.GONE);
         // Sharing consent is specific to the selected PC and key.
         if (sync.enabled()) {
             sync.enable(false);
@@ -419,7 +583,7 @@ final class NetworkViews {
         connected = resumeAfterCheck = false;
         issue = "";
         if (running()) pause("La conexión cambió. Vuelve a conectar para continuar.");
-        prefs.edit().putString("base", base).putString("code", code).apply();
+        prefs.edit().putString("base", base).putString("code", code).putBoolean("proof", proof).apply();
         drawConnection();
     }
     private void connect(boolean manual) {

@@ -1,6 +1,7 @@
 //! Catálogo LAN. El nombre es exclusivamente informativo. La única parte del
 //! nombre de archivo aportada por el cliente es un identificador validado.
 pub(super) mod lyrics;
+pub(super) mod stats;
 use super::{error, random_hex, valid_audio, Shared};
 use axum::{
     body::Body,
@@ -149,6 +150,8 @@ struct Entry {
     name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     artist: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    genre: String,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -165,7 +168,7 @@ struct Reply {
 
 impl Catalog {
     fn apply(&mut self, id: String, mut update: Entry) {
-        for field in [&mut update.name, &mut update.artist] {
+        for field in [&mut update.name, &mut update.artist, &mut update.genre] {
             *field = field
                 .trim()
                 .chars()
@@ -187,6 +190,9 @@ impl Catalog {
         }
         if !update.name.is_empty() && (wins || saved.name.is_empty()) {
             saved.name = update.name;
+        }
+        if !update.genre.is_empty() && (wins || saved.genre.is_empty()) {
+            saved.genre = update.genre;
         }
         // Clientes anteriores a 1.6 pueden enviar solo título y favorita.
         if !update.artist.is_empty() && (wins || saved.artist.is_empty()) {
@@ -216,6 +222,7 @@ fn exchange(cache: &FsPath, changes: Catalog) -> io::Result<Reply> {
     };
     let mut catalog: Catalog = serde_json::from_slice(&previous)?;
     let mut available = BTreeSet::new();
+    let mut sizes: BTreeMap<u64, Vec<String>> = BTreeMap::new();
     for item in fs::read_dir(cache)? {
         let item = item?;
         let name = item.file_name();
@@ -231,6 +238,10 @@ fn exchange(cache: &FsPath, changes: Catalog) -> io::Result<Reply> {
         };
         if meta.is_file() && !link(&meta) && (128..=MAX_AUDIO).contains(&meta.len()) {
             available.insert(id.to_ascii_lowercase());
+            sizes
+                .entry(meta.len())
+                .or_default()
+                .push(id.to_ascii_lowercase());
             // Una canción en caché solo se anuncia cuando una biblioteca la comparte.
         }
     }
@@ -258,10 +269,15 @@ fn exchange(cache: &FsPath, changes: Catalog) -> io::Result<Reply> {
         fs::rename(&temp.0, path)?;
     }
     catalog.tracks.retain(|id, _| available.contains(id));
+    let mut stamps = lyrics::manifest(root)?;
+    for ids in sizes.values_mut().filter(|ids| ids.len() > 1) {
+        ids.retain(|id| catalog.tracks.contains_key(id));
+        lyrics::reconcile_copies(cache, root, ids, &mut stamps)?;
+    }
     Ok(Reply {
         tracks: catalog.tracks,
         upload,
-        lyrics: lyrics::manifest(root)?,
+        lyrics: stamps,
     })
 }
 
@@ -540,6 +556,7 @@ mod tests {
                     version,
                     favorite,
                     name: "á".repeat(400),
+                    genre: String::new(),
                     artist: " Mar\nAbierto ".into(),
                 },
             );

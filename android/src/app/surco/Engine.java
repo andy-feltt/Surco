@@ -12,6 +12,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.ref.WeakReference;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -40,6 +43,8 @@ final class Engine {
     final File files;
     final LibrarySync sync;
     final LyricsClient lyrics;
+    final LanLink lan;
+    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH", Locale.ROOT);
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService serial = Executors.newSingleThreadExecutor();
     private final ExecutorService transfers = Executors.newFixedThreadPool(3);
@@ -49,9 +54,11 @@ final class Engine {
     private Engine(Context context) {
         app = context;
         files = app.getFilesDir();
+        lan = new LanLink(this, app.getSharedPreferences("surco_pc", 0), main, transfers);
         sync = new LibrarySync(this, app.getSharedPreferences("surco_pc", 0), main, transfers);
         lyrics = new LyricsClient(app, this, main, transfers);
         serial.execute(this::seed);
+        serial.execute(() -> call(json("op", "stats_init", "device", "Android")));
     }
 
     void attach(MainActivity screen) { observer = new WeakReference<>(screen); }
@@ -110,6 +117,8 @@ final class Engine {
         }
         switch (command.optString("op")) {
             case "pause": case "next": case "prev": case "toggle": case "init":
+            case "seek": case "ended": case "session": case "select": case "remove":
+            case "crossfade_advance": case "stats":
                 savePosition();
         }
         serial.execute(() -> {
@@ -134,8 +143,10 @@ final class Engine {
     }
 
     void tick(String id, long millis) {
+        String hour = HOUR.format(LocalDateTime.now());
         serial.execute(() -> {
-            if (id.equals(currentId)) call(json("op", "tick", "position", millis));
+            if (id.equals(currentId)) call(json("op", "tick", "id", id, "position", millis,
+                    "device", "Android", "local", hour));
         });
     }
 
@@ -161,7 +172,7 @@ final class Engine {
     }
 
     // A sync worker can wait here, but never hold the serial executor during HTTP or file copies.
-    JSONObject lyricSync(JSONObject command) throws Exception {
+    JSONObject syncDocument(JSONObject command) throws Exception {
         String raw = command.toString();
         String answer = serial.submit(() -> MainActivity.core(files.getAbsolutePath(), raw)).get();
         JSONObject result = new JSONObject(answer);

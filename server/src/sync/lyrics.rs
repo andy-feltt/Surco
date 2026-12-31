@@ -180,6 +180,9 @@ fn newest(dir: &FsPath, id: &str) -> io::Result<Option<Stamp>> {
 
 fn store(cache: &FsPath, id: &str, sheet: &Sheet) -> io::Result<()> {
     let (root, _lock) = lock_catalog(cache)?;
+    store_locked(root, id, sheet)
+}
+fn store_locked(root: &FsPath, id: &str, sheet: &Sheet) -> io::Result<()> {
     let dir = folder(root, id, true)?;
     let previous = newest(&dir, id)?;
     if previous.is_some_and(|old| old >= sheet.stamp()) {
@@ -198,6 +201,9 @@ fn store(cache: &FsPath, id: &str, sheet: &Sheet) -> io::Result<()> {
 
 fn load(cache: &FsPath, id: &str) -> io::Result<Sheet> {
     let (root, _lock) = lock_catalog(cache)?;
+    load_locked(root, id)
+}
+fn load_locked(root: &FsPath, id: &str) -> io::Result<Sheet> {
     let dir = folder(root, id, false)?;
     let stamp = newest(&dir, id)?.ok_or(io::ErrorKind::NotFound)?;
     let data = read_regular(&dir.join(filename(id, stamp)), MAX_BODY as u64)?;
@@ -206,6 +212,56 @@ fn load(cache: &FsPath, id: &str) -> io::Result<Sheet> {
         return Err(io::ErrorKind::InvalidData.into());
     }
     Ok(sheet)
+}
+
+// Al importar el mismo archivo en dos dispositivos, Android asigna un UUID
+// y Windows un ID propio. Comparamos contenido, nunca títulos ni duración.
+// El llamante ya mantiene el bloqueo del catálogo y agrupó por tamaño.
+pub(super) fn reconcile_copies(
+    cache: &FsPath,
+    root: &FsPath,
+    ids: &[String],
+    index: &mut BTreeMap<String, Stamp>,
+) -> io::Result<()> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    if ids.len() < 2 || ids.iter().all(|id| index.get(id) == index.get(&ids[0])) {
+        return Ok(());
+    }
+    let mut groups: BTreeMap<[u8; 32], Vec<&str>> = BTreeMap::new();
+    for id in ids {
+        let Ok((mut f, _)) = super::open_audio(cache, id) else {
+            continue;
+        };
+        let mut hasher = Sha256::new();
+        let mut buf = [0; 65536];
+        loop {
+            let n = f.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            hasher.update(&buf[..n]);
+        }
+        groups.entry(hasher.finalize().into()).or_default().push(id);
+    }
+    for group in groups.values().filter(|g| g.len() > 1) {
+        let Some((latest, source)) = group
+            .iter()
+            .filter_map(|&id| index.get(id).map(|stamp| (*stamp, id)))
+            .max()
+        else {
+            continue;
+        };
+        let doc = load_locked(root, source)?;
+        // Publicar la copia completa también permite usarla si se retira la original.
+        for &id in group {
+            if index.get(id).copied() != Some(latest) {
+                store_locked(root, id, &doc)?;
+                index.insert(id.to_string(), latest);
+            }
+        }
+    }
+    Ok(())
 }
 
 pub(crate) async fn get(State(server): State<Shared>, Path(id): Path<String>) -> Response {

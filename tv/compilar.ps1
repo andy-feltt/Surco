@@ -4,6 +4,8 @@ Push-Location $PSScriptRoot
 try {
     & node --check .\app\playback.js
     if ($LASTEXITCODE) { throw 'Error en playback.js' }
+    & node --check .\app\stats.js
+    if ($LASTEXITCODE) { throw 'Error en stats.js' }
     & node --check .\app\tv.js
     if ($LASTEXITCODE) { throw 'Error en tv.js' }
     & node .\build.cjs

@@ -1,16 +1,16 @@
-# Surco 1.6.0 para Android
+# Surco 1.8.0 para Android
 
 Reproductor de música para Android 8.0 o posterior. El APK incluye tres canciones originales para probarlo sin configurar nada. El servidor de Windows permite añadir música desde enlaces y compartir canciones, favoritas y letras con Surco para PC.
 
-El APK de Android sigue en **1.6.0**. La actualización 1.6.1 corrige la reproducción en televisores LG mediante cambios en Windows, el servidor y la app de TV. Si ya tienes Android 1.6.0, puedes conservarlo.
+Esta versión añade estadísticas de escucha, vinculación por QR y búsqueda automática de la PC. Para actualizar, instala **Surco.apk** sobre la versión anterior. Desinstalar la app borra la biblioteca local.
 
 | Qué quieres instalar | Paquete |
 | --- | --- |
 | Android y el servidor independiente de Windows | `Surco-Android-PC.zip` |
-| Windows y Android | `Surco-1.6.1-Windows-Android.zip` |
-| Windows, Android y LG webOS TV 6 o posterior | `Surco-1.6.1-Windows-Android-LG.zip` |
+| Windows y Android | `Surco-1.8.0-Windows-Android.zip` |
+| Windows, Android y LG webOS TV 6 o posterior | `Surco-1.8.0-Windows-Android-LG.zip` |
 
-Consulta las capturas del [reproductor](Capturas/Android-1.5-Reproductor.png), la [biblioteca](Capturas/Android-1.5-Biblioteca.png) y [Descargas](Capturas/Android-1.5-Descargas.png). Para conectarte, usa en el teléfono la dirección que muestra tu PC.
+Consulta las capturas del [reproductor](Capturas/Android-1.7-Reproductor.png), la [cola](Capturas/Android-1.7-Cola.png), la [biblioteca](Capturas/Android-1.5-Biblioteca.png) y [Descargas](Capturas/Android-1.5-Descargas.png). Para conectarte, usa en el teléfono la dirección que muestra tu PC.
 
 ## Primeros pasos
 
@@ -19,6 +19,41 @@ Consulta las capturas del [reproductor](Capturas/Android-1.5-Reproductor.png), l
 3. Desliza hacia abajo sobre el vinilo, el título o el encabezado de la letra para ver **Canciones**. La música seguirá sonando. Usa la carpeta con el signo **+** para copiar uno o varios archivos locales Ogg Opus (`.opus` o `.ogg`) a la app. El archivo original permanece donde estaba. La importación admite audio mono o estéreo de hasta 512 MiB por archivo.
 4. En la biblioteca puedes buscar por canción, artista o álbum, con o sin tildes. Filtra por favoritas, descargas o archivos importados. Ordena por título, artista, fecha de incorporación o duración. Al elegir una canción se crea una cola con ese orden y ese filtro. Las búsquedas posteriores no cambian la cola hasta que elijas otra pista.
 5. Toca el título de la barra inferior para volver al tocadiscos. Puedes pausar, avanzar y controlar la reproducción desde los controles multimedia de Android. En **Ajustes** puedes elegir si se repite una canción o la cola y si el disco gira.
+
+## Vincular con Windows
+
+1. Conecta los dos equipos a la misma red privada. Abre **Ajustes → Sincronización con Android y TV** en Windows y activa **Sincronizar biblioteca**.
+2. Pulsa **Vincular Android con QR**. En Android, abre **Ajustes → Vincular por QR**. Apunta la cámara al código de la PC o pulsa **Abrir imagen** para leerlo desde una captura.
+3. Confirma **Vincular y sincronizar** para compartir la biblioteca, las letras y las estadísticas. Puedes elegir **Solo descargas** si prefieres mantenerlos en el teléfono.
+
+El QR contiene la clave de acceso. Evita compartirlo o dejar capturas accesibles. Si usas el servidor de consola, pulsa **Buscar PC** en el teléfono e introduce la clave que aparece en Windows.
+
+Si cambia la IP, Android busca la PC en la red y verifica su identidad con la clave guardada. La búsqueda usa UDP 38787. Si la red bloquea las solicitudes de difusión, vuelve a escanear el QR o introduce la dirección nueva. La biblioteca utiliza HTTP local, normalmente en el puerto TCP 8787.
+
+## Ajustes → Estadísticas de escucha
+
+El historial comienza en esta versión. Puedes ver el total de horas y minutos, los artistas que más escuchas, los géneros predominantes, las canciones más reproducidas y las que más saltas. El gráfico de 24 horas usa la hora local de cada equipo. La evolución mensual resume los últimos 24 meses con actividad. Elige un dispositivo para consultar sus cifras por separado.
+
+- El tiempo avanza con el audio. Una pausa o un salto en la barra de progreso no añade minutos.
+- Una reproducción cuenta al escuchar 30 segundos o la mitad de la pista, lo que ocurra antes. Cambiar manualmente de pista antes del 90 % cuenta como salto si ya se escuchó parte de la canción.
+- Los artistas y los géneros se ordenan por tiempo de escucha. Las canciones sin etiqueta de género sí cuentan en el tiempo total.
+- Cada equipo conserva su historial mientras esté sin conexión. Con la sincronización activa comparte sus totales con los equipos vinculados. Reintentar una sincronización conserva el recuento correcto.
+
+## Letras importadas
+
+Las letras de archivo se intercambian antes de copiar los audios pendientes. Surco comparte el texto, las marcas de tiempo y el ajuste manual en la misma edición. Al importar el mismo archivo de audio en dos equipos, pueden existir dos entradas en la biblioteca. El servidor comprueba si los archivos son idénticos antes de compartir la letra entre ambas entradas. Si son grabaciones o codificaciones diferentes, importa la letra en la pista que utilizas.
+
+Para comprobar el intercambio, importa un LRC, ajusta medio segundo, pulsa **Sincronizar ahora** y abre la misma pista en el otro dispositivo. Un TXT sin marcas de tiempo se comparte como texto y no sigue automáticamente la voz.
+
+## Gestos y cola
+
+En la imagen del reproductor, desliza a la **izquierda** para pasar a la siguiente canción o a la **derecha** para volver a la anterior. Mantén pulsado para acceder a **Personalizar reproductor**, **Cola de reproducción**, **Mostrar letra** y **Opciones de canción**.
+
+1. Abre la cola desde ese menú o toca el contador de pistas junto al artista. También puedes mantener pulsado el título de la barra inferior.
+2. Arrastra el asa de la derecha hacia arriba o abajo. Para mover una canción una posición, toca el asa y elige **Subir** o **Bajar**.
+3. Desliza una fila hacia un lado o toca el asa y elige **Quitar de la cola**. La canción permanece en la biblioteca. Puedes mover la pista que suena, pero primero cambia de canción si quieres quitarla.
+
+Para saltar a otra canción sin perder el orden que preparaste, tócala desde la cola. Elegir una pista desde **Canciones** crea una cola nueva.
 
 ## Crossfade
 
@@ -62,20 +97,24 @@ Surco comparte las descargas, los archivos Opus importados, las favoritas, las l
 
 ## Escuchar en un televisor LG
 
-1. Sigue `tv/Instalar.md` del paquete **Surco-1.6.1-Windows-Android-LG.zip** para instalar o actualizar Surco en un LG con webOS TV 6 o posterior.
-2. Conecta el televisor a la misma red privada de confianza que la PC. Mantén abierto Surco 1.6.1 en Windows con **Sincronizar biblioteca** activado. Si acabas de importar música en Android, pulsa **Sincronizar ahora** y espera a que termine la copia.
+1. Sigue `tv/Instalar.md` del paquete **Surco-1.8.0-Windows-Android-LG.zip** para instalar o actualizar Surco en un LG con webOS TV 6 o posterior.
+2. Conecta el televisor a la misma red privada de confianza que la PC. Mantén abierto Surco 1.8.0 en Windows con **Sincronizar biblioteca** activado. Si acabas de importar música en Android, pulsa **Sincronizar ahora** y espera a que termine la copia.
 3. En la TV elige **Vincular PC**, introduce la dirección y la clave que muestra Windows y pulsa **Conectar**.
 
 La TV solicita cada canción a la PC. FFmpeg genera un MP3 en memoria a partir del Opus y conserva el archivo original. Mantén encendida la PC para escuchar la biblioteca compartida. En la TV puedes marcar favoritas, leer las letras compartidas y ajustar sus tiempos con **Ajustes de letra**. Desde ahí, pulsa **Cambiar · LRCLIB** para buscar y guardar otra versión. Para importar un archivo, usa Android o Windows.
 
 ## Apariencia
 
-En **Ajustes → Tema** puedes elegir **Oscuro**, **Claro** o **Sistema**. El modo oscuro viene seleccionado al instalar la actualización. El ajuste se guarda por separado en cada dispositivo.
+Abre **Ajustes → Personalizar reproductor** o mantén pulsada la imagen del reproductor y elige esa opción. Prueba **Tocadiscos**, **Casete**, **CD** o **Portada** en la vista previa. Toca **Listo** para cerrar.
+
+- En **Tocadiscos**, elige un vinilo negro, transparente, rojo, blanco, multicolor o ilustrado. Combínalo con una base clásica, moderna, de madera, metálica o minimalista.
+- Activa **Carátula en el vinilo** para usar la imagen de la canción en la etiqueta central. **Colores de la portada** adapta los tonos de la interfaz a esa imagen.
+- En **Ajustes → Tema**, elige **Oscuro**, **Claro**, **Sistema** u **OLED**. El modo OLED mantiene el fondo negro incluso con los colores de la portada activados. Estos ajustes se guardan en el teléfono.
 
 ## Descargar desde un enlace
 
 1. Conecta la PC y el teléfono a la misma red doméstica de confianza. La PC puede usar Ethernet.
-2. En Windows, activa la sincronización en Surco o abre el servidor independiente con **Iniciar servidor.cmd**. Mantén la carpeta **Servidor** al lado del archivo. Si Windows pide permiso de red, elige solo tu red privada.
+2. En el paquete conjunto, abre **SurcoPC/Surco.exe** y activa la sincronización en Ajustes. Si usas el paquete con el servidor independiente, abre **Iniciar servidor.cmd** y mantén a su lado la carpeta **Servidor**. Si Windows pide permiso de red, elige solo tu red privada.
 3. En el teléfono pulsa el engranaje. Introduce la dirección y la clave que muestra la PC. Pulsa **Conectar**. La app recuerda ambos datos. La conexión usa HTTP sin cifrar. Evita las redes públicas y no abras el puerto a Internet.
 4. Pulsa **Ir a descargas** o la flecha de descarga junto a **Canciones**. Pega la URL de YouTube, YouTube Music o Spotify. Pulsa **Descargar en Opus** y mantén la ventana de la PC abierta. Deja la app abierta mientras se copian los archivos.
 5. Si se pierde la conexión, revisa la dirección de la consola y pulsa **Reintentar conexión**. Si reiniciaste el servidor, vuelve a enviar el enlace. Se reutilizan los archivos que ya están en la PC o en el teléfono. Detener las transferencias al teléfono permite que la PC termine de preparar su copia.

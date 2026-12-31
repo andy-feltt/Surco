@@ -19,9 +19,12 @@ public final class MainActivity extends Activity {
     private static final int PICK=17, PICK_LYRICS=18;
     private String lyricTarget="";
     Ui ui;
+    Appearance appearance;
     private Engine engine;
     private NetworkViews network;
     private SongLibrary library;
+    private QueueView queue;
+    private ListeningView listening;
     private PlayerView player;
     private FrameLayout content,mini;
     private LinearLayout root;
@@ -52,6 +55,43 @@ public final class MainActivity extends Activity {
     void playAction(String op){
         if(current==null&&state.has("tracks"))go("downloads");else send(op);
     }
+    void swipeTrack(boolean next){
+        JSONArray ids=state.optJSONArray("queue");
+        if(ids==null||ids.length()==0)return;
+        if(next){playAction("next");return;}
+        // The normal Previous button restarts a track after 3.5 s. A swipe always changes it.
+        for(int i=0;i<ids.length();i++){
+            if(ids.optString(i).equals(state.optString("current"))){
+                send("select","id",ids.optString((i+ids.length()-1)%ids.length()),"keep_queue",true);
+                return;
+            }
+        }
+    }
+    void customize(){appearance.show();}
+    void deckOptions(){
+        if(current==null){customize();return;}
+        String target=current.optString("id");
+        ui.dialog().setTitle(current.optString("title")).setItems(
+                new String[]{"Personalizar reproductor","Cola de reproducción","Mostrar letra","Opciones de canción"},
+                (dialog,i)->{
+                    if(i==0)customize();
+                    else if(i==1)go("queue");
+                    else if(i==2)player.showLyrics(true);
+                    else details(target);
+                }).setNegativeButton("Cerrar",null).show();
+    }
+    void appearanceChanged(){
+        int accent=appearance.accent();
+        progress.setBackgroundColor(accent);
+        if(appearance.dynamic&&!ui.oled&&appearance.art!=null){
+            root.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{appearance.tinted(.19f),appearance.tinted(.09f),ui.paper}));
+        }else root.setBackgroundColor(ui.paper);
+        mini.setBackgroundColor(ui.oled?ui.paper:appearance.dynamic&&appearance.art!=null?
+                appearance.tinted(.14f):ui.panel);
+        player.refreshStyle();
+    }
 
     @Override public void onCreate(Bundle saved){
         boolean dark=Ui.prefersDark(this);
@@ -59,6 +99,12 @@ public final class MainActivity extends Activity {
         if(!dark)setTheme(getResources().getIdentifier("SurcoLightTheme","style",getPackageName()));
         super.onCreate(saved);
         ui=new Ui(this,dark);
+        appearance=new Appearance(this);
+        if(ui.oled){
+            getWindow().setStatusBarColor(Color.BLACK);
+            getWindow().setNavigationBarColor(Color.BLACK);
+            getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.BLACK));
+        }
         engine=Engine.get(this);
         engine.attach(this);
         network=new NetworkViews(this);
@@ -154,6 +200,7 @@ public final class MainActivity extends Activity {
         FrameLayout box=new FrameLayout(this);box.setBackgroundColor(ui.panel);
         LinearLayout row=ui.row();row.setPadding(side(),0,Math.max(dp(6),side()-dp(10)),0);
         LinearLayout song=ui.row();song.setOnClickListener(v->go("player"));
+        song.setOnLongClickListener(v->{go("queue");return true;});
         cover=new ImageView(this);song.addView(cover,dp(43),dp(43));
         LinearLayout labels=ui.column();labels.setGravity(Gravity.CENTER_VERTICAL);
         labels.setPadding(dp(9),0,dp(2),0);
@@ -181,7 +228,7 @@ public final class MainActivity extends Activity {
     void go(String dest){
         if("back".equals(dest))dest=previous;
         if(dest.equals(page))return;
-        if("settings".equals(dest)&&!page.isEmpty())previous=page;
+        if("settings".equals(dest)&&!page.isEmpty()&&!"stats".equals(page))previous=page;
         if(!dest.equals("library")||!search.hasFocus())hideKeys();
         page=dest;
         content.removeAllViews();
@@ -189,7 +236,15 @@ public final class MainActivity extends Activity {
         readingLyrics(player.showingLyrics());
         mini.setVisibility(playingView||page.equals("settings")?View.GONE:View.VISIBLE);
         if(playingView){content.addView(player,-1,-1);player.update(state,current);}
+        else if(page.equals("stats")){
+            if(listening==null)listening=new ListeningView(this);
+            content.addView(listening,-1,-1);listening.refresh();
+        }
         else if(page.equals("library")){content.addView(library.view(),-1,-1);library.update(state);}
+        else if(page.equals("queue")){
+            if(queue==null)queue=new QueueView(this);
+            content.addView(queue,-1,-1);queue.update(state);
+        }
         else {
             ScrollView scroll=new ScrollView(this);
             scroll.setVerticalScrollBarEnabled(false);
@@ -235,8 +290,10 @@ public final class MainActivity extends Activity {
                     if(state.optBoolean("playing")&&e.optString("action").equals("none")&&
                             e.optString("current").equals(state.optString("current")))e.put("position",state.optLong("position"));
                     state=e;current=find(e.optString("current"));
+                    appearance.bind(current);
                     if(!search.hasFocus()&&!search.getText().toString().equals(e.optString("query")))setSearch(e.optString("query"));
                     if(page.equals("library"))library.update(e);
+                    if(page.equals("queue"))queue.update(e);
                     if(page.equals("player"))player.update(e,current);
                     network.update(e);
                     ui.art(cover,current);
@@ -251,9 +308,14 @@ public final class MainActivity extends Activity {
                     if(e.has("id")&&!e.optString("id").equals(state.optString("current")))break;
                     state.put("position",e.optLong("position"));
                     updatePosition(e.optLong("position"),e.optLong("duration"));break;
-                case "error":toast(e.optString("message"));break;
+                case "error":if(page.equals("queue"))queue.update(state);toast(e.optString("message"));break;
                 case "net":network.onNet(e);break;
-                case "sync":network.onSync(e);break;
+                case "stats":if(page.equals("stats"))listening.show(e);break;
+                case "sync":
+                    network.onSync(e);
+                    if(page.equals("stats")&&e.optBoolean("connected"))listening.refresh();
+                    break;
+                case "address":network.onAddress(e.optString("base"));break;
                 case "lyrics_changed":
                     String changedId=e.optString("id");
                     if(player.showingLyrics()&&changedId.equals(state.optString("current")))
@@ -292,11 +354,22 @@ public final class MainActivity extends Activity {
     }
 
     void onLyrics(JSONObject result) {
-        if (!isDestroyed()) player.onLyrics(result);
+        if (isDestroyed()) return;
+        player.onLyrics(result);
+        if (result.optBoolean("imported")) {
+            if ("plain".equals(result.optString("kind")))
+                toast("Letra guardada sin tiempos. Usa un LRC para seguir cada verso.");
+            else toast(engine.sync.enabled() ? "Letra guardada. Se enviará al sincronizar."
+                    : "Letra guardada. Activa la sincronización para compartirla.");
+        }
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == QrScanner.SCAN) {
+            if (result == RESULT_OK && data != null) network.pair(data.getStringExtra("pair"));
+            return;
+        }
         if (request == PICK_LYRICS) {
             String target = lyricTarget;
             lyricTarget = "";
@@ -326,6 +399,8 @@ public final class MainActivity extends Activity {
     private void handleBack(){
         if(search.hasFocus()){hideKeys();return;}
         if(page.equals("settings"))go(previous);
+        else if(page.equals("stats"))go("settings");
+        else if(page.equals("queue"))go("player");
         else if(page.equals("library")&&search.length()>0)reset();
         else if(page.equals("player")&&player.showingLyrics())player.backFromLyrics();
         else if(page.equals("library"))moveTaskToBack(true);
@@ -336,6 +411,6 @@ public final class MainActivity extends Activity {
     @Override protected void onPause(){engine.savePosition();super.onPause();}
     @Override protected void onDestroy(){
         main.removeCallbacksAndMessages(null);
-        engine.detach(this);network.destroy();ui.destroy();super.onDestroy();
+        engine.detach(this);appearance.close();network.destroy();ui.destroy();super.onDestroy();
     }
 }

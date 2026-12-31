@@ -22,7 +22,7 @@ final class PcClient {
 
     PcClient(Engine owner) { engine = owner; }
 
-    private static String localServer(String base) {
+    static String localServer(String base) {
         Matcher parts = BASE.matcher(base.trim());
         if (!parts.matches()) throw new IllegalArgumentException();
         String host = parts.group(1);
@@ -93,6 +93,7 @@ final class PcClient {
                 fail(req, "Revisa la clave que aparece en la PC.");
                 return;
             }
+            if ("/health".equals(path)) base = engine.lan.resolve(base, key);
             http = open(base, key, path, audio);
             if ("/jobs".equals(path)) postJson(http, Engine.json("url", request.optString("url")));
             issue = responseError(http);
@@ -112,6 +113,8 @@ final class PcClient {
             }
             engine.emit(Engine.json("type", "net", "req", req, "data", result));
             return;
+        } catch (LanLink.Unavailable lost) {
+            issue = lost.getMessage();
         } catch (IllegalArgumentException badAddress) {
             issue = "Usa la dirección local que muestra la PC, por ejemplo http://192.168.1.2:8787.";
         } catch (SocketTimeoutException timedOut) {
@@ -133,11 +136,15 @@ final class PcClient {
     }
 
     static JSONObject readJson(InputStream input) throws IOException, JSONException {
+        return readJson(input, 8 * 1024 * 1024);
+    }
+
+    static JSONObject readJson(InputStream input, int limit) throws IOException, JSONException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
         int n;
         while ((n = input.read(buf)) != -1) {
-            if (bytes.size() + n > 8 * 1024 * 1024) throw new IOException();
+            if (bytes.size() + n > limit) throw new IOException();
             bytes.write(buf, 0, n);
         }
         return new JSONObject(bytes.toString("UTF-8"));

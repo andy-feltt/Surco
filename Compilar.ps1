@@ -39,6 +39,11 @@ try {
     $jdk = (Get-ChildItem -LiteralPath $tools -Directory -Filter 'jdk17*' | Select-Object -First 1).FullName
     $android = "$tools\android-15"
     $jar = "$tools\android-35\android.jar"
+    $zxing = "$tools\zxing-3.5.3.jar"
+    if (!(Test-Path -LiteralPath $zxing) -or
+        (Get-FileHash -Algorithm SHA256 -LiteralPath $zxing).Hash -ne '8D8064C1636FDAEF7189DD9055C7D59950A8940A12F2293956446EC3C109FD82') {
+        throw 'Falta ZXing Core o su firma no coincide. Ejecuta .\PrepararAndroid.ps1.'
+    }
     $ndk = "$tools\android-ndk-r27c\toolchains\llvm\prebuilt\windows-x86_64\bin"
     $keys = "$tools\signing"
     $target = Join-Path $PSScriptRoot 'target'
@@ -89,12 +94,12 @@ try {
     Get-ChildItem -LiteralPath "$build\dex" -File -Filter 'classes*.dex' | Remove-Item
     $sources = @(Get-ChildItem -LiteralPath 'android\src' -File -Recurse -Filter '*.java')
     Invoke-SurcoTool "$jdk\bin\javac.exe" (@(
-        '--release', '8', '-encoding', 'UTF-8', '-classpath', $jar, '-d', "$build\classes"
+        '--release', '8', '-encoding', 'UTF-8', '-classpath', "$jar;$zxing", '-d', "$build\classes"
     ) + $sources.FullName)
     $classes = @(Get-ChildItem -LiteralPath "$build\classes" -Recurse -File -Filter '*.class')
     Invoke-SurcoTool "$jdk\bin\java.exe" (@(
         '-cp', "$android\lib\d8.jar", 'com.android.tools.r8.D8', '--release',
-        '--min-api', '26', '--lib', $jar, '--output', "$build\dex"
+        '--min-api', '26', '--lib', $jar, '--output', "$build\dex", $zxing
     ) + $classes.FullName)
     foreach ($dex in Get-ChildItem -LiteralPath "$build\dex" -File -Filter 'classes*.dex') {
         $entries += @('-C', "$build\dex", $dex.Name)
@@ -115,6 +120,8 @@ try {
         Copy-Item -LiteralPath $demo.FullName -Destination "$build\assets\demo" -Force
         $entries += @('-C', $build, "assets/demo/$($demo.Name)")
     }
+    Copy-Item -LiteralPath 'extras\LICENCIAS-ANDROID.txt' -Destination "$build\assets\LICENCIAS-ANDROID.txt" -Force
+    $entries += @('-C', $build, 'assets/LICENCIAS-ANDROID.txt')
     Invoke-SurcoTool "$android\aapt2.exe" @('compile', '--dir', 'android\res', '-o', "$build\res.zip")
     Invoke-SurcoTool "$android\aapt2.exe" @(
         'link', '-I', $jar, '--manifest', 'android\AndroidManifest.xml',

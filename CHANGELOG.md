@@ -1,5 +1,23 @@
 # Historial de cambios
 
+## [1.8.0](https://github.com/andy-feltt/Surco/releases/tag/v1.8.0)
+
+- El historial de escucha muestra horas, minutos, horarios, artistas y géneros, pistas más reproducidas y más saltadas, evolución por mes y resultados por dispositivo. Los totales de cada equipo se actualizan por versión para evitar duplicados.
+- Windows genera el QR de vinculación localmente. Android lo lee con la cámara o desde una imagen. También permite buscar equipos en la red doméstica y comprobar la identidad del servidor tras un cambio de IP.
+- El servidor independiente detecta los cambios de dirección privada cuando se inicia sin una IP fija en la red local. LG intenta recuperar la conexión usando el nombre local de la PC.
+- Las letras LRC y TXT se sincronizan antes de las transferencias de audio. Las copias idénticas con identificadores diferentes reciben el texto y el desfase de la edición más reciente.
+- Surco lee la etiqueta de género en bibliotecas existentes y conserva el género que facilite la fuente al descargar.
+
+## 1.7.0
+
+- Desliza el reproductor para cambiar de canción y mantén pulsado para abrir sus opciones.
+- Reordena la cola arrastrando el asa de cada pista. Desliza para quitarla de la cola. Puedes mover la pista que suena y quitarla después de cambiar de canción.
+- En Windows, **Ctrl + Mayús + M** abre el minirreproductor flotante. **Esc** recupera la ventana anterior.
+- Elige tocadiscos, casete, CD o portada. Hay seis estilos de vinilo, cinco bases, carátula central, colores de la portada y fondo OLED.
+- El servidor comparte las carátulas JPEG y PNG de las canciones con la TV vinculada. Actualiza el servidor y la aplicación de LG juntos para usar esta función.
+
+El estilo y la cola se guardan en cada equipo. La biblioteca, las favoritas y las letras siguen compartiéndose entre los equipos vinculados.
+
 ## [1.6.1](https://github.com/andy-feltt/Surco/releases/tag/v1.6.1)
 
 ### Corrección de audio en LG webOS

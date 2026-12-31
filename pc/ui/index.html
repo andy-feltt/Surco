@@ -7,7 +7,11 @@
 <title>Surco</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="pc.css">
+<link rel="stylesheet" href="personalizar.css">
+<link rel="stylesheet" href="escucha.css">
 <script src="icons.js" defer></script>
+<script src="personalizar.js" defer></script>
+<script src="escucha.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -18,9 +22,15 @@
     <nav>
       <button class="navBtn" data-go="library" title="Todas las canciones"><i data-icon="library"></i>Biblioteca</button>
       <button class="navBtn" data-go="downloads" title="Descargar música"><i data-icon="download"></i>Descargas<i id="busy" hidden></i></button>
+      <button class="icon" data-go="listening" aria-label="Estadísticas" title="Estadísticas de escucha">
+        <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v17h18M8 16v-5m5 5V4m5 12V8"/></svg>
+      </button>
       <button class="icon" data-go="settings" aria-label="Ajustes" title="Ajustes" data-icon="settings"></button>
       <div class="windowTools" role="group" aria-label="Vista">
         <button class="icon" id="panelToggle" aria-controls="right" aria-expanded="true" aria-keyshortcuts="B" aria-label="Ocultar biblioteca"></button>
+        <button class="icon" id="miniToggle" aria-keyshortcuts="Control+Shift+M" aria-label="Minirreproductor flotante" title="Minirreproductor flotante (Ctrl + Mayús + M)">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 9V5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h4"/><rect x="11" y="12" width="11" height="9" rx="1.5"/></svg>
+        </button>
         <button class="icon" id="fullscreenToggle" aria-pressed="false" aria-keyshortcuts="F11" aria-label="Pantalla completa"></button>
       </div>
     </nav>
@@ -28,7 +38,7 @@
   <main>
     <section id="player" class="screen">
       <div id="stage">
-        <button id="deck" data-act="toggle" aria-label="Reproducir">
+        <button id="deck" data-act="toggle" aria-label="Reproducir" aria-description="Desliza a los lados para cambiar de canción. Mantén pulsado para personalizar.">
           <svg viewBox="0 0 470 385" aria-hidden="true" id="turntable">
             <defs>
               <linearGradient id="aluminum" x2=".93" y2=".48">
@@ -180,7 +190,9 @@
     </section>
     <section class="screen page" id="queueList" hidden>
       <div class="line"><h1>Cola de reproducción</h1><button class="icon" data-act="closePanel" aria-label="Cerrar cola" data-icon="close"></button></div>
+      <p class="hint" id="queueHint">Arrastra para ordenar. Desliza a un lado para quitar de la cola.</p>
       <div id="queueSongs"></div>
+      <div class="srQueue" role="status" id="queueStatus"></div>
     </section>
     <section class="screen page" id="downloads" hidden>
       <div class="line"><h1>Descargas</h1><button class="icon" data-act="closePanel" data-icon="close" aria-label="Cerrar descargas"></button></div>
@@ -193,6 +205,40 @@
       <button class="btn" id="savedSongs" data-act="downloaded"><i data-icon="library"></i>Ver música descargada</button>
     </section>
 
+    <section class="screen page" id="listening" hidden aria-labelledby="listenTitle">
+      <div class="line">
+        <h1 id="listenTitle">Estadísticas</h1>
+        <label class="deviceScope"><i data-icon="pc"></i><select id="listenScope" aria-label="Filtrar estadísticas por dispositivo"><option value="">Todos los equipos</option></select><i data-icon="down"></i></label>
+        <button class="icon" id="listenRefresh" title="Actualizar estadísticas" aria-label="Actualizar estadísticas" data-icon="retry"></button>
+        <button class="icon" data-act="closePanel" aria-label="Cerrar estadísticas" data-icon="close"></button>
+      </div>
+      <p id="listenWait" role="status">Cargando historial…</p>
+      <div id="listenReport" hidden>
+        <div class="listenSummary">
+          <div class="listenTime">
+            <h2>Tiempo de escucha</h2>
+            <strong id="listenTotal"></strong>
+            <div><span id="listenPlays"></span><span id="listenSkips"></span></div>
+          </div>
+          <div class="listenDay">
+            <div class="line"><h2>Horario habitual</h2><b id="listenPeak"></b></div>
+            <div id="listenHours"></div>
+            <div class="listenScale" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24 h</span></div>
+          </div>
+        </div>
+        <div class="listenGrid">
+          <section><h2>Artistas favoritos</h2><div id="listenArtists"></div></section>
+          <section><h2>Canciones más reproducidas</h2><div id="listenTracks"></div></section>
+          <section><h2>Géneros predominantes</h2><div id="listenGenres"></div></section>
+          <section><h2>Canciones que más saltas</h2><div id="listenSkipped"></div></section>
+          <section><h2>Evolución de tus gustos</h2><div id="listenMonths"></div></section>
+          <section><h2>Por dispositivo</h2><div id="listenDevices"></div></section>
+        </div>
+        <p class="listenGuide">Una reproducción cuenta al escuchar 30 segundos o media canción, lo que ocurra antes. El salto se registra al cambiar manualmente antes del 90 %. La hora corresponde al equipo en el momento de escuchar.</p>
+      </div>
+      <p class="listenGuide" id="listenSync"></p>
+    </section>
+
     <section class="screen page" id="settings" hidden>
       <div class="line"><h1>Ajustes</h1><button class="icon" data-act="back" aria-label="Cerrar ajustes" data-icon="close"></button></div>
       <div class="line appearance"><h2>Tema</h2>
@@ -202,17 +248,22 @@
           <button data-theme="system">Sistema</button>
         </div>
       </div>
+      <div id="styleSettings"></div>
       <h2>Sincronización con Android y TV</h2>
-      <p class="hint">Comparte canciones, favoritas, letras y sus ajustes de tiempo. Usa solo una red privada de confianza. La conexión local funciona por HTTP sin cifrar.</p>
+      <p class="hint">Comparte canciones, favoritas, letras, ajustes de tiempo y estadísticas. Usa solo una red privada de confianza. La conexión local funciona por HTTP sin cifrar.</p>
       <button class="setting" id="linkToggle" data-act="linkToggle" role="switch" aria-checked="false"><i data-icon="pc"></i>Sincronizar biblioteca <b id="switchState">No</b><span class="switch"></span></button>
       <div id="sharing" hidden>
         <div class="line syncLine"><span><i class="light" id="syncLight"></i><strong id="syncState" role="status"></strong></span>
           <button data-act="syncNow" id="syncNow"><i data-icon="retry"></i>Sincronizar ahora</button>
         </div>
         <div id="pair" hidden>
+          <button id="pairShow" class="btn" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM14 14h3v3h-3zM20 13v3m-6 4h3m3-2v3"/></svg>
+            Vincular Android con QR
+          </button>
           <div class="pairLine"><span>Dirección de la PC</span><code id="syncAddress"></code></div>
           <div class="pairLine"><span>Clave de conexión</span><code id="syncCode"></code><button data-act="revealCode" class="icon" data-icon="eye" title="Mostrar u ocultar la clave" aria-label="Mostrar u ocultar la clave"></button></div>
-          <p class="hint">En la misma red, introduce estos datos en <b>Vincular PC</b> en tu LG o en <b>Ajustes</b> en Android. En Android activa también <b>Sincronizar biblioteca</b>.</p>
+          <p class="hint">Para vincular manualmente, introduce estos datos en <b>Vincular PC</b> en tu LG o en <b>Ajustes</b> en Android. Conecta los equipos a la misma red de casa.</p>
           <p class="hint" id="external" hidden>Estás usando el servidor independiente. Al desactivar esta opción, el servidor seguirá abierto hasta que lo cierres.</p>
         </div>
       </div>
@@ -240,17 +291,26 @@
       <span>Silenciar</span><kbd>M</kbd>
       <span>Mostrar u ocultar la letra</span><kbd>L</kbd>
       <span>Mostrar u ocultar la biblioteca</span><kbd>B</kbd>
+      <span>Minirreproductor flotante</span><kbd>Ctrl + Mayús + M</kbd>
       <span>Pantalla completa</span><kbd>F11</kbd>
       <span>Salir de pantalla completa</span><kbd>Esc</kbd>
       <span>Importar música</span><kbd>Ctrl + O</kbd>
       <span>Buscar</span><kbd>Ctrl + F</kbd></div>
-      <p class="credits">SURCO &nbsp; 1.6.1 &nbsp; / &nbsp; RUST + OPUS</p>
+      <p class="credits">SURCO &nbsp; 1.8.0 &nbsp; / &nbsp; RUST + OPUS</p>
     </section>
     </div>
   </main>
   <footer id="mini">
     <div id="progress"></div>
     <button class="current" data-act="info" aria-label="Detalles de la canción actual"><img id="miniArt" alt=""><span><strong id="miniTitle"></strong><small id="miniArtist"></small></span></button>
+    <div class="floatTools">
+      <button id="floatLike" class="icon" data-act="favorite" data-icon="heart" aria-label="Añadir a favoritas"></button>
+      <button id="floatExpand" class="icon" aria-label="Volver al reproductor" title="Volver al reproductor (Esc)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10V4h6m4 10L4 4m12 0h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2"/></svg>
+      </button>
+      <button id="floatClose" class="icon" aria-label="Cerrar Surco" data-icon="close"></button>
+    </div>
+    <div class="floatTimeline"><time id="floatTime"></time><input id="floatSeek" type="range" min="0" max="1" value="0" step="1" aria-label="Posición de la canción"><time id="floatDuration"></time></div>
     <div class="transport" role="group" aria-label="Controles de reproducción">
       <button class="icon" id="cycle" data-act="repeat" data-icon="repeat" aria-label="Repetir"></button>
       <button class="icon" data-act="prev" data-icon="prev" aria-label="Anterior"></button>
@@ -270,6 +330,13 @@
       <button class="icon" data-go="queueList" data-icon="queue" title="Cola de reproducción" aria-label="Cola de reproducción"></button>
     </div>
   </footer>
+  <dialog id="pairDialog" aria-labelledby="pairTitle" aria-describedby="pairHelp">
+    <div class="line"><h2 id="pairTitle">Vincular Android</h2><button class="icon" id="pairClose" aria-label="Cerrar código QR" data-icon="close" autofocus></button></div>
+    <p id="pairHelp">En Surco para Android, abre <b>Ajustes</b> y escanea el QR desde la misma red.</p>
+    <div id="pairLoading" role="status">Preparando código…</div>
+    <canvas id="pairCanvas" aria-label="Código QR de vinculación con esta PC" hidden></canvas>
+    <p class="pairWarn">El código contiene tu clave. Muéstralo solo a quien quieras dar acceso a tu biblioteca.</p>
+  </dialog>
   <div hidden id="drag"><i data-icon="folder"></i>Suelta tu música para importarla</div>
   <div id="modal" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
   <div role="status" id="toast" hidden></div>

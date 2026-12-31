@@ -23,6 +23,7 @@ const OFFLINE: &str = "No se pudo conectar con el servidor de sincronización.";
 const BUSY: &str =
     "Otro servidor ocupa el puerto 8787. Cierra la versión anterior de Surco y reintenta.";
 const INVALID: &str = "Respuesta inesperada. Actualiza el servidor de Surco.";
+const STATS_LIMIT: u64 = 4 * 1024 * 1024;
 const LIMIT: u64 = 512 * 1024 * 1024;
 type Result<T> = std::result::Result<T, String>;
 
@@ -54,11 +55,14 @@ fn call(tx: &Sender<Task>, command: Value) -> Result<Value> {
     Ok(v)
 }
 fn parse(res: ureq::http::Response<ureq::Body>) -> Result<Value> {
+    parse_limit(res, 8 * 1024 * 1024)
+}
+fn parse_limit(res: ureq::http::Response<ureq::Body>, limit: u64) -> Result<Value> {
     let ok = res.status().is_success();
     let bytes = res
         .into_body()
         .into_with_config()
-        .limit(8 * 1024 * 1024)
+        .limit(limit)
         .read_to_vec()
         .map_err(|_| INVALID)?;
     let data: Value = serde_json::from_slice(&bytes).map_err(|_| INVALID)?;
@@ -71,6 +75,7 @@ struct Hub {
     _child: Option<Server>,
     addr: SocketAddr,
     key: String,
+    stats: bool,
 }
 impl Hub {
     fn open(folder: &Path, test: bool, closed: &AtomicBool) -> Result<Self> {
@@ -89,6 +94,7 @@ impl Hub {
                     _child: None,
                     addr,
                     key: key.to_string(),
+                    stats: false,
                 });
             }
         }
@@ -96,8 +102,43 @@ impl Hub {
         Ok(Self {
             addr: server.addr,
             key: server.key.clone(),
+            stats: false,
             _child: Some(server),
         })
+    }
+    // La dirección y la clave proceden del servidor activo, nunca de la vista.
+    // El gráfico se genera sólo cuando el usuario lo pide y no se escribe en disco.
+    fn qr(&self) -> Option<Vec<String>> {
+        let std::net::IpAddr::V4(host) = self.addr.ip() else {
+            return None;
+        };
+        if !(host.is_private() || host.is_loopback())
+            || self.key.len() != 12
+            || !self.key.bytes().all(|b| b.is_ascii_hexdigit())
+        {
+            return None;
+        }
+        let payload = format!(
+            "surco://pair?v=1&host={host}&port={}&key={}",
+            self.addr.port(),
+            self.key
+        );
+        let code = qrcode::QrCode::new(payload.as_bytes()).ok()?;
+        Some(
+            (0..code.width())
+                .map(|y| {
+                    (0..code.width())
+                        .map(|x| {
+                            if code[(x, y)] == qrcode::Color::Dark {
+                                '1'
+                            } else {
+                                '0'
+                            }
+                        })
+                        .collect()
+                })
+                .collect(),
+        )
     }
     fn url(&self, path: &str) -> String {
         format!("http://{}{path}", self.addr)
@@ -131,7 +172,7 @@ impl Context {
         if slot.is_none() {
             *slot = Some(Hub::open(&self.folder, self.test, &self.closed)?)
         }
-        let hub = slot.as_ref().unwrap();
+        let hub = slot.as_mut().unwrap();
         let status = self
             .client
             .get(hub.url("/health"))
@@ -145,6 +186,26 @@ impl Context {
         if info["name"] != "Surco" || info["sync"] != 1 {
             return Err(INVALID.into());
         }
+        hub.stats = info["stats"] == 1;
+        Ok(())
+    }
+    fn transfer_stats(&self, hub: &Hub) -> Result<()> {
+        self.check()?;
+        let data = call(&self.worker, json!({"op":"stats_export"}))?.to_string();
+        if data.len() as u64 > STATS_LIMIT {
+            return Err("El historial supera los 4 MiB.".into());
+        }
+        self.check()?;
+        let res = self
+            .client
+            .post(hub.url("/sync/stats"))
+            .header("X-Surco-Key", &hub.key)
+            .header("Content-Type", "application/json")
+            .send(data)
+            .map_err(|_| OFFLINE)?;
+        let data = parse_limit(res, STATS_LIMIT)?;
+        self.check()?;
+        call(&self.worker, json!({"op":"stats_apply","data":data}))?;
         Ok(())
     }
     fn upload(&self, hub: &Hub, id: &str) -> Result<()> {
@@ -206,7 +267,13 @@ impl Context {
         }
         result.map(|_| ())
     }
-    fn transfer_lyrics(&self, hub: &Hub, remote: &Value, issues: &mut Vec<String>) -> Result<()> {
+    fn transfer_lyrics(
+        &self,
+        hub: &Hub,
+        remote: &Value,
+        only: Option<&std::collections::HashSet<&str>>,
+        issues: &mut Vec<String>,
+    ) -> Result<()> {
         if !remote.is_object() {
             issues.push("Actualiza el servidor para sincronizar las letras.".into());
             return Ok(());
@@ -215,13 +282,16 @@ impl Context {
             &self.worker,
             json!({"op":"sync_lyrics_plan","tracks":remote}),
         )?;
-        for direction in ["download", "upload"] {
+        for direction in ["upload", "download"] {
             for id in plan[direction].as_array().ok_or(INVALID)? {
                 self.check()?;
                 let id = id
                     .as_str()
                     .filter(|s| shared_audio_id(s) || matches!(*s, "demo1" | "demo2" | "demo3"))
                     .ok_or(INVALID)?;
+                if only.is_some_and(|ids| !ids.contains(id)) {
+                    continue;
+                }
                 let url = hub.url(&format!("/sync/lyrics/{id}"));
                 let result = if direction == "download" {
                     let response = self
@@ -293,6 +363,12 @@ impl Context {
         let downloads = plan["download"].as_array().ok_or(INVALID)?;
         let total = uploads.len() + downloads.len();
         let mut issues = vec![];
+        // Una lista grande o un audio inaccesible no deben bloquear las letras
+        // importadas. Las pistas recién incorporadas se revisan al final.
+        if let Err(e) = self.transfer_lyrics(hub, &response["lyrics"], None, &mut issues) {
+            issues.push(e);
+        }
+        let mut added = std::collections::HashSet::new();
         let mut i = 0;
         for (is_upload, items) in [(false, downloads), (true, uploads)] {
             for item in items {
@@ -311,6 +387,9 @@ impl Context {
                 } else {
                     self.download(hub, id, remote[id]["name"].as_str().unwrap_or(id))
                 };
+                if !is_upload && result.is_ok() {
+                    added.insert(id);
+                }
                 if let Err(err) = result {
                     issues.push(err);
                     if issues.last().is_some_and(|e| e == OFFLINE) {
@@ -321,7 +400,9 @@ impl Context {
         }
         self.check()?;
         call(&self.worker, json!({"op":"sync_apply","tracks":remote}))?;
-        self.transfer_lyrics(hub, &response["lyrics"], &mut issues)?;
+        if !added.is_empty() && response["lyrics"].is_object() {
+            self.transfer_lyrics(hub, &response["lyrics"], Some(&added), &mut issues)?;
+        }
         if !issues.is_empty() {
             return Err(format!("{} pendientes. {}", issues.len(), issues[0]));
         }
@@ -333,6 +414,7 @@ enum Request {
     Set(bool),
     Now,
     Status,
+    PairQr(u64),
     Exit,
 }
 pub struct Link {
@@ -395,6 +477,15 @@ impl Link {
                 };
                 match request {
                     Request::Exit => break,
+                    Request::PairQr(req) => {
+                        let matrix = if ctx.check().is_ok() {
+                            slot.as_ref().and_then(Hub::qr)
+                        } else {
+                            None
+                        };
+                        emit(json!({"type":"pairQR","req":req,"matrix":matrix}));
+                        continue;
+                    }
                     Request::Status => {
                         emit(state.clone());
                         continue;
@@ -437,6 +528,15 @@ impl Link {
                         }
                         Err(e) => status("error", &e),
                     };
+                    // Los errores del historial no convierten una sincronización
+                    // de biblioteca correcta en un fallo de conexión.
+                    state["stats"] = json!(if !hub.stats {
+                        "unsupported"
+                    } else if ctx.transfer_stats(hub).is_ok() {
+                        "ok"
+                    } else {
+                        "pending"
+                    });
                 }
                 if ctx.check().is_ok() {
                     emit(state.clone());
@@ -457,6 +557,9 @@ impl Link {
         if self.enabled.load(Ordering::Acquire) {
             let _ = self.tx.send(Request::Now);
         }
+    }
+    pub fn show_qr(&self, req: u64) {
+        let _ = self.tx.send(Request::PairQr(req));
     }
     pub fn status(&self) {
         let _ = self.tx.send(Request::Status);
@@ -490,5 +593,36 @@ impl Link {
                 thread::sleep(Duration::from_millis(25));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn qr_contains_only_the_active_local_pairing() {
+        let mut hub = Hub {
+            _child: None,
+            addr: "192.168.1.22:8787".parse().unwrap(),
+            key: "012345abcdef".into(),
+            stats: false,
+        };
+        let expected =
+            qrcode::QrCode::new(b"surco://pair?v=1&host=192.168.1.22&port=8787&key=012345abcdef")
+                .unwrap();
+        let rows = hub.qr().unwrap();
+        assert_eq!(rows.len(), expected.width());
+        for (y, row) in rows.iter().enumerate() {
+            assert_eq!(row.len(), expected.width());
+            for (x, cell) in row.bytes().enumerate() {
+                assert_eq!(cell == b'1', expected[(x, y)] == qrcode::Color::Dark);
+            }
+        }
+        hub.key = "abcd&danger!".into();
+        assert!(hub.qr().is_none());
+        hub.key = "012345abcdef".into();
+        hub.addr = "198.51.100.1:8787".parse().unwrap();
+        assert!(hub.qr().is_none());
     }
 }

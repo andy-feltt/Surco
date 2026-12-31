@@ -1,4 +1,9 @@
 //! Servidor local de Surco. El usuario lo inicia y detiene desde una consola de Windows.
+#[path = "../../src/cover.rs"]
+mod cover;
+mod discovery;
+#[path = "../../src/listening.rs"]
+mod listening;
 mod media;
 mod sources;
 mod sync;
@@ -40,6 +45,7 @@ impl Job {
     }
 }
 struct Server {
+    identity: discovery::Identity,
     key: String,
     cache: PathBuf,
     streams: Mutex<tv::Streams>,
@@ -82,13 +88,19 @@ async fn authorize(
     // ruta de reproducción valida en su lugar un permiso temporal por IP.
     let origin = tv::origin(&req);
     let stream = tv::stream_route(&req);
+    let discovery = req.method() == axum::http::Method::GET
+        && req
+            .extensions()
+            .get::<axum::extract::MatchedPath>()
+            .is_some_and(|path| path.as_str() == "/discover");
     let mut res = if req.method() == axum::http::Method::OPTIONS {
         tv::preflight(&req, origin.is_some(), stream)
-    } else if !(stream
-        && matches!(
-            *req.method(),
-            axum::http::Method::GET | axum::http::Method::HEAD
-        ))
+    } else if !discovery
+        && !(stream
+            && matches!(
+                *req.method(),
+                axum::http::Method::GET | axum::http::Method::HEAD
+            ))
         && req.headers().get("X-Surco-Key").map(|v| v.as_bytes()) != Some(server.key.as_bytes())
     {
         error(
@@ -114,8 +126,15 @@ async fn authorize(
         .insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
     res
 }
-async fn health() -> Json<Value> {
-    Json(json!({"ok":true,"name":"Surco","sync":1,"lyrics":1,"tv":1,"tvStream":1}))
+async fn health(State(s): State<Shared>) -> Json<Value> {
+    let mut info = s.identity.info();
+    for (k, v) in json!({"ok":true,"sync":1,"lyrics":1,"tv":1,"tvStream":1,"tvCover":1,"stats":1})
+        .as_object()
+        .unwrap()
+    {
+        info[k] = v.clone();
+    }
+    Json(info)
 }
 
 #[derive(Deserialize)]
@@ -298,6 +317,11 @@ fn discover_lan() -> Option<Ipv4Addr> {
 fn routes(server: Shared) -> Router {
     Router::new()
         .route("/health", get(health))
+        .route("/discover", get(discovery::get))
+        .route(
+            "/sync/stats",
+            post(sync::stats::exchange).layer(DefaultBodyLimit::max(listening::LIMIT)),
+        )
         .route("/jobs", post(submit).layer(DefaultBodyLimit::max(8 * 1024)))
         .route("/jobs/{id}", get(status))
         .route("/audio/{id}", get(audio))
@@ -307,6 +331,7 @@ fn routes(server: Shared) -> Router {
         )
         .route("/sync/audio/{id}", get(sync::get).put(sync::put))
         .route("/tv/audio/{id}", get(tv::audio))
+        .route("/tv/cover/{id}", get(tv::cover))
         .route("/tv/play/{id}", post(tv::play))
         .route(tv::STREAM, get(tv::stream))
         .route(
@@ -354,6 +379,7 @@ async fn start() -> Result<(), String> {
     })?;
     let (queue, rx) = mpsc::channel(8);
     let server = Arc::new(Server {
+        identity: discovery::Identity::open(&dir, ip, port).map_err(|e| e.to_string())?,
         key: key.clone(),
         streams: Mutex::default(),
         jobs: Mutex::new(VecDeque::new()),
@@ -371,8 +397,11 @@ async fn start() -> Result<(), String> {
     println!("  Introduce la dirección y el código en Ajustes de Surco.");
     println!("  Usa solo una red privada de confianza. La conexión HTTP va sin cifrar.");
     println!("  Deja esta ventana abierta durante las descargas. Ctrl+C para salir.\n");
+    if ip.is_private() {
+        tokio::spawn(discovery::listen(server.clone()));
+    }
     tokio::spawn(work(server.clone(), rx));
-    let app = routes(server);
+    let app = routes(server.clone());
     if !ip.is_loopback() {
         if let Ok(local) = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await {
             let local_app = app.clone();
@@ -385,12 +414,42 @@ async fn start() -> Result<(), String> {
             });
         }
     }
-    axum::serve(
-        listener,
-        app.into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .await
-    .map_err(|e| e.to_string())
+    // La app de Windows administra SURCO_IP al lanzar su proceso hijo.
+    // En modo independiente seguimos los cambios DHCP de la interfaz privada
+    // sin perder descargas en curso, el puerto ni la identidad de la PC.
+    let follow = ip.is_private() && env::var_os("SURCO_IP").is_none();
+    let mut bound = ip;
+    let mut listener = listener;
+    loop {
+        let task = axum::serve(
+            listener,
+            app.clone()
+                .into_make_service_with_connect_info::<SocketAddr>(),
+        );
+        if !follow {
+            return task.await.map_err(|e| e.to_string());
+        }
+        let replacement = async {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                let Some(next) = discover_lan().filter(|candidate| *candidate != bound) else {
+                    continue;
+                };
+                if let Ok(socket) = TcpListener::bind((next, port)).await {
+                    return (next, socket);
+                }
+            }
+        };
+        tokio::select! {
+            ended=async {task.await}=>return ended.map_err(|e|e.to_string()),
+            (next,socket)=replacement=>{
+                listener=socket;
+                bound=next;
+                server.identity.update(next);
+                println!("  Nueva dirección local  http://{next}:{port}");
+            }
+        }
+    }
 }
 
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]

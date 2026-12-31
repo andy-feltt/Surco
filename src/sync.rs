@@ -51,7 +51,7 @@ impl Library {
             .map(|t| {
                 (
                     t.id.clone(),
-                    json!({"name":t.title,"artist":t.artist,"favorite":t.favorite,"version":t.version()}),
+                    json!({"name":t.title,"artist":t.artist,"genre":t.genre,"favorite":t.favorite,"version":t.version()}),
                 )
             })
             .collect();

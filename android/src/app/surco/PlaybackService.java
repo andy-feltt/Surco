@@ -280,6 +280,7 @@ public final class PlaybackService extends Service {
     }
 
     private void endTrack() {
+        savePosition();
         releasePlayer();
         playing = false;
         command("ended");
@@ -488,7 +489,7 @@ public final class PlaybackService extends Service {
             try {
                 position = player.getCurrentPosition();
                 engine.emit(Engine.json("type", "time", "id", id, "position", position, "duration", duration));
-                if (++ticks % 6 == 0) engine.tick(id, position);
+                if (!seeking && ++ticks % 5 == 0) engine.tick(id, position);
                 main.postDelayed(this, 500);
             } catch (IllegalStateException bad) { fail("Se interrumpió la reproducción."); }
         }
@@ -503,7 +504,7 @@ public final class PlaybackService extends Service {
     }
 
     void savePosition() {
-        if (!ready || !playing) return;
+        if (!ready || !playing || seeking) return;
         try {
             position = player.getCurrentPosition();
             engine.tick(id, position);

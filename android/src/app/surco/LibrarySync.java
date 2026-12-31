@@ -104,11 +104,12 @@ final class LibrarySync {
     }
 
     private final class Round implements Runnable {
-        final String base, key;
+        String base;
+        final String key;
         volatile boolean cancelled;
         volatile HttpURLConnection connection;
         boolean connected;
-        int sent, received;
+        int sent, received, lyricsSent, lyricsReceived;
         String partialError;
 
         Round(String base, String key) {
@@ -123,8 +124,12 @@ final class LibrarySync {
                 String time = DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date());
                 message = partialError == null ? "Sincronizada a las " + time : "Sincronización parcial. " + partialError;
                 if (sent + received > 0) message += "\nEnviadas " + sent + " · Recibidas " + received;
+                if (lyricsSent + lyricsReceived > 0)
+                    message += "\nLetras enviadas " + lyricsSent + " · Recibidas " + lyricsReceived;
             } catch (Problem problem) {
                 message = problem.getMessage();
+            } catch (LanLink.Unavailable lost) {
+                message = lost.getMessage();
             } catch (SocketTimeoutException timeout) {
                 connected = false;
                 message = "La PC tardó en responder. Se reintentará automáticamente.";
@@ -218,28 +223,31 @@ final class LibrarySync {
             }
         }
 
-        private void exchangeLyrics(JSONObject catalog) throws Exception {
+        private void exchangeLyrics(JSONObject catalog, Set<String> onlyNew) throws Exception {
             if (catalog == null) {
                 partialError = "Actualiza el servidor de la PC para sincronizar las letras.";
                 return;
             }
-            JSONObject plan = engine.lyricSync(Engine.json("op","sync_lyrics_plan","tracks",catalog));
-            for (String direction : new String[]{"download","upload"}) {
+            JSONObject plan = engine.syncDocument(Engine.json("op","sync_lyrics_plan","tracks",catalog));
+            for (String direction : new String[]{"upload","download"}) {
+                if (onlyNew != null && "upload".equals(direction)) continue;
                 JSONArray ids = plan.getJSONArray(direction);
                 for (int n = 0; n < ids.length(); n++) {
                     check();
                     String id = ids.getString(n);
+                    if (onlyNew != null && !onlyNew.contains(id)) continue;
                     if (!AUDIO_ID.matcher(id).matches() && !id.matches("demo[123]")) continue;
                     String path = "/sync/lyrics/" + id;
                     try {
                         if ("download".equals(direction)) {
                             JSONObject document = json(path, null);
                             check();
-                            JSONObject applied = engine.lyricSync(Engine.json("op","sync_lyrics_apply","id",id,
+                            JSONObject applied = engine.syncDocument(Engine.json("op","sync_lyrics_apply","id",id,
                                     "document",document));
                             if ("error".equals(applied.optString("type"))) throw new Problem(applied.optString("message"));
+                            if ("lyrics_changed".equals(applied.optString("type"))) lyricsReceived++;
                         } else {
-                            JSONObject current = engine.lyricSync(Engine.json("op","sync_lyrics_get","id",id));
+                            JSONObject current = engine.syncDocument(Engine.json("op","sync_lyrics_get","id",id));
                             if ("unchanged".equals(current.optString("type"))) continue;
                             if ("error".equals(current.optString("type"))) throw new Problem(current.optString("message"));
                             HttpURLConnection http = open(path, false);
@@ -249,15 +257,33 @@ final class LibrarySync {
                                 try (InputStream input = http.getInputStream()) {
                                     if (!PcClient.readJson(input).optBoolean("ok"))
                                         throw new Problem("La PC no confirmó la recepción de la letra.");
+                                    lyricsSent++;
                                 }
                             } finally { http.disconnect(); }
                         }
                     } catch (Problem problem) { partialError = problem.getMessage(); }
+                    catch (JSONException malformed) { partialError = "Se recibió una letra no válida."; }
                 }
             }
         }
 
+        private void exchangeStats() throws Exception {
+            try {
+                check();
+                JSONObject payload = engine.syncDocument(Engine.json("op", "stats_export"));
+                if ("error".equals(payload.optString("type"))) throw new IOException();
+                JSONObject reply = json("/sync/stats", payload);
+                check();
+                JSONObject applied = engine.syncDocument(Engine.json("op", "stats_apply", "data", reply));
+                if ("error".equals(applied.optString("type"))) throw new IOException();
+            } catch (Exception problem) {
+                check();
+                if (partialError == null) partialError = "Las estadísticas se reintentarán en la próxima conexión.";
+            }
+        }
+
         private void exchange() throws Exception {
+            base = engine.lan.resolve(base, key);
             JSONObject health = json("/health", null);
             if (!health.optBoolean("ok") || !"Surco".equals(health.optString("name")))
                 throw new Problem("La dirección no corresponde a un servidor Surco.");
@@ -269,6 +295,10 @@ final class LibrarySync {
             JSONObject snapshot = engine.syncCall("sync_export", null);
             JSONObject local = snapshot.getJSONObject("tracks");
             JSONObject reply = json("/sync", snapshot);
+            // A slow playlist, missing Opus file or interrupted transfer must not
+            // starve an already imported lyric waiting to leave this device.
+            exchangeLyrics(reply.optJSONObject("lyrics"), null);
+            if (health.optInt("stats") == 1) exchangeStats();
             JSONArray upload = reply.getJSONArray("upload");
             Set<String> seen = new HashSet<>();
             for (int i = 0; i < upload.length(); i++) {
@@ -284,18 +314,22 @@ final class LibrarySync {
             if (sent > 0) reply = json("/sync", engine.syncCall("sync_export", null));
             JSONObject remote = reply.getJSONObject("tracks");
             JSONArray download = engine.syncCall("sync_plan", remote).getJSONArray("download");
+            Set<String> installed = new HashSet<>();
             for (int i = 0; i < download.length(); i++) {
                 check();
                 String id = download.getString(i);
                 if (!AUDIO_ID.matcher(id).matches() || !remote.has(id)) continue;
                 progress("Recibiendo de la PC · " + (i + 1) + " de " + download.length());
-                try { download(id, remote.getJSONObject(id).optString("name", id)); }
+                try {
+                    download(id, remote.getJSONObject(id).optString("name", id));
+                    installed.add(id);
+                }
                 catch (Problem problem) { partialError = problem.getMessage(); }
             }
             check();
             engine.syncCall("sync_apply", remote);
             check();
-            exchangeLyrics(reply.optJSONObject("lyrics"));
+            if (!installed.isEmpty()) exchangeLyrics(reply.optJSONObject("lyrics"), installed);
         }
     }
 }

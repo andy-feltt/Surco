@@ -94,6 +94,17 @@ fn stage(root: &Path, path: &Path) -> io::Result<(String, bool)> {
     Ok((id, fresh))
 }
 
+fn local_hour() -> String {
+    use windows_sys::Win32::{Foundation::SYSTEMTIME, System::SystemInformation::GetLocalTime};
+    let mut dt = SYSTEMTIME::default();
+    // SAFETY: la API escribe un SYSTEMTIME completo en esta variable local.
+    unsafe { GetLocalTime(&mut dt) };
+    format!(
+        "{:04}-{:02}-{:02}T{:02}",
+        dt.wYear, dt.wMonth, dt.wDay, dt.wHour
+    )
+}
+
 pub fn start(
     root: PathBuf,
     emit: impl Fn(Value) + Send + 'static,
@@ -110,7 +121,8 @@ pub fn start(
             let audio = Audio::new(move |event| {
                 let _ = callback.send(Task::Audio(event));
             });
-            let library = Library::open(&root);
+            let mut library = Library::open(&root);
+            library.send(r#"{"op":"stats_init","device":"Windows"}"#);
             let mut player = Player {
                 library,
                 root,
@@ -130,12 +142,15 @@ pub fn start(
                     Task::Exit => {
                         player.audio.send(Command::Stop);
                         player.checkpoint();
+                        // Guardar también el último intervalo, aunque aún no hayan
+                        // transcurrido 12 segundos desde el guardado periódico.
+                        player.library.send(r#"{"op":"pause"}"#);
                         break;
                     }
                     Task::Ui(cmd) => player.apply(cmd),
                     Task::Sync(command, reply) => {
                         let op = command["op"].as_str().unwrap_or("");
-                        if matches!(op, "sync_apply" | "import") {
+                        if matches!(op, "sync_apply" | "import" | "stats_export") {
                             player.checkpoint();
                         }
                         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -214,8 +229,12 @@ impl<F: Fn(Value)> Player<F> {
     }
     fn checkpoint(&mut self) {
         if self.last != self.saved {
-            self.library
-                .send(&json!({"op":"tick","position":self.last}).to_string());
+            self.library.send(
+                &json!({
+                    "op":"tick","position":self.last,"local":local_hour(),"device":"Windows"
+                })
+                .to_string(),
+            );
             self.saved = self.last;
         }
     }
@@ -260,6 +279,9 @@ impl<F: Fn(Value)> Player<F> {
         }
         self.checkpoint();
         let mut result = self.library.send(&cmd.to_string());
+        if op == "stats" {
+            result["req"] = cmd["req"].clone();
+        }
         if result["type"] == "state" {
             if op == "remove" {
                 if let Some(key) = cmd["id"].as_str() {
@@ -366,6 +388,87 @@ impl<F: Fn(Value)> Player<F> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn worker_exchanges_manual_lyrics_and_device_history() {
+        use std::time::{Duration, SystemTime, UNIX_EPOCH};
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("surco-sharing-test-{nonce}"));
+        fs::create_dir(&root).unwrap();
+        let dir = root.join("Biblioteca");
+        initial(&dir).unwrap();
+        let (tx, events) = mpsc::channel();
+        let (worker, handle) = start(
+            dir.clone(),
+            move |event| tx.send(event).unwrap(),
+            true,
+            Arc::new(Downloads::new(&root, &dir)),
+        );
+        let timeout = Duration::from_secs(5);
+        let sync = |cmd| {
+            let (reply, rx) = mpsc::channel();
+            worker.send(Task::Sync(cmd, reply)).unwrap();
+            rx.recv_timeout(timeout).unwrap()
+        };
+
+        // The picker and the LAN task share the library worker. Only a new
+        // incoming revision should tell the open lyric sheet to reload.
+        let result = sync(json!({"op":"lyrics_import","id":"demo2",
+                                 "text":"[00:00.00]Primera\n[00:20.00]Segunda"}));
+        assert_eq!(result["source"], "Archivo");
+        sync(json!({"op":"lyrics_offset","id":"demo2","offset":500}));
+        let local = sync(json!({"op":"sync_lyrics_get","id":"demo2"}))["document"].clone();
+        assert_eq!(local["offset"], 500);
+        assert_eq!(local["lines"][1]["ms"], 20000);
+        let mut remote = local.clone();
+        remote["version"] = json!(local["version"].as_u64().unwrap() + 1);
+        remote["offset"] = json!(-1000);
+        remote["lines"][1]["text"] = json!("Verso del teléfono");
+        let change = sync(json!({"op":"sync_lyrics_apply","id":"demo2","document":remote}));
+        assert_eq!(events.recv_timeout(timeout).unwrap(), change);
+        assert_eq!(change["type"], "lyrics_changed");
+        assert_eq!(change["id"], "demo2");
+        let stale = sync(json!({"op":"sync_lyrics_apply","id":"demo2","document":local}));
+        assert_eq!(stale["type"], "unchanged");
+        worker
+            .send(Task::Ui(json!({"op":"lyrics","id":"demo2","req":7})))
+            .unwrap();
+        let visible = events.recv_timeout(timeout).unwrap();
+        assert_eq!(visible["req"], 7);
+        assert_eq!(visible["offset"], -1000);
+        assert_eq!(visible["lines"][1]["text"], "Verso del teléfono");
+
+        let id = "4".repeat(32);
+        let mut hours = [0; 24];
+        hours[23] = 35000;
+        let snapshot = json!({"label":"Android","id":id,"version":2,"hours":hours,
+            "tracks":{"demo1":{"title":"Marea baja","artist":"Isla Norte","genre":"Ambient",
+                "ms":35000,"plays":1,"skips":0}},
+            "months":{"2026-12":{"demo1":{"ms":35000,"plays":1}}}});
+        for _ in 0..2 {
+            let result = sync(json!({"op":"stats_apply","data":{"devices":[snapshot]}}));
+            assert_eq!(result["type"], "unchanged");
+        }
+        worker
+            .send(Task::Ui(json!({"op":"stats","req":8,"deviceId":id})))
+            .unwrap();
+        let report = events.recv_timeout(timeout).unwrap();
+        assert_eq!(report["req"], 8);
+        assert_eq!(report["totalMs"], 35000);
+        assert_eq!(report["hours"][23], 35000);
+        assert_eq!(report["plays"], 1);
+        assert_eq!(report["devices"].as_array().unwrap().len(), 2);
+        let exported = sync(json!({"op":"stats_export"}));
+        assert_eq!(exported["label"], "Windows");
+        assert!(exported["tracks"].as_object().unwrap().is_empty());
+        worker.send(Task::Exit).unwrap();
+        handle.join().unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     #[ignore = "Requiere una salida WinMM. Todas las muestras llevan volumen cero."]
     fn silent_crossfade_changes_the_track_once_and_keeps_its_clock() {

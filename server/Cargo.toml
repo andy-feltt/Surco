@@ -1,6 +1,6 @@
 [package]
 name = "surco-server"
-version = "1.6.1"
+version = "1.8.0"
 edition = "2021"
 publish = false
 
@@ -17,6 +17,8 @@ base64 = "0.22"
 getrandom = "0.3"
 http-body-util = "0.1"
 ogg = "0.9"
+hmac = "0.12"
+sha2 = "0.10"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_Foundation"] }

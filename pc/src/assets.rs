@@ -16,9 +16,25 @@ pub fn resource(path: &str, root: &Path) -> Response<Cow<'static, [u8]>> {
             "application/javascript",
             Cow::Borrowed(include_bytes!("../../web/icons.js")),
         ),
+        "/personalizar.css" => (
+            "text/css",
+            Cow::Borrowed(include_bytes!("../../web/personalizar.css")),
+        ),
+        "/personalizar.js" => (
+            "application/javascript",
+            Cow::Borrowed(include_bytes!("../../web/personalizar.js")),
+        ),
         "/style.css" => (
             "text/css",
             Cow::Borrowed(include_bytes!("../../web/style.css")),
+        ),
+        "/escucha.css" => (
+            "text/css",
+            Cow::Borrowed(include_bytes!("../ui/escucha.css")),
+        ),
+        "/escucha.js" => (
+            "application/javascript",
+            Cow::Borrowed(include_bytes!("../ui/escucha.js")),
         ),
         "/pc.css" => ("text/css", Cow::Borrowed(include_bytes!("../ui/pc.css"))),
         "/disc.svg" => (

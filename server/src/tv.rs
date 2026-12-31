@@ -54,8 +54,8 @@ pub(super) fn origin(req: &Request) -> Option<HeaderValue> {
         req.method().as_str()
     };
     match (req.extensions().get::<MatchedPath>()?.as_str(), method) {
-        ("/health" | "/tv/audio/{id}", "GET")
-        | ("/sync" | "/tv/play/{id}", "POST")
+        ("/discover" | "/health" | "/tv/audio/{id}" | "/tv/cover/{id}", "GET")
+        | ("/sync/stats" | "/sync" | "/tv/play/{id}", "POST")
         | (STREAM, "GET" | "HEAD")
         | ("/sync/lyrics/{id}", "GET" | "PUT") => Some(origin.clone()),
         _ => None,
@@ -68,7 +68,9 @@ pub(super) fn preflight(req: &Request, allowed: bool, stream: bool) -> Response 
         .headers()
         .get(header::ACCESS_CONTROL_REQUEST_HEADERS)
         .and_then(|v| v.to_str().ok());
-    let valid = if stream {
+    let valid = if req.uri().path() == "/discover" {
+        requested.is_none_or(|v| v.is_empty() || v.eq_ignore_ascii_case("content-type"))
+    } else if stream {
         // Los motores antiguos pueden consultar CORS antes de pedir bytes.
         requested.is_none_or(|v| v.trim().eq_ignore_ascii_case("range"))
     } else {
@@ -281,6 +283,75 @@ async fn prepare(server: Shared, id: String) -> Result<Bytes, Response> {
             "La conversión para la TV tardó demasiado.",
         ),
     })
+}
+
+// Solo se leen las primeras páginas Ogg de la pista local ya validada.
+// El límite de la cabecera incluye el bloque de imagen en Base64.
+fn embedded_cover(file: File) -> Option<Vec<u8>> {
+    use super::cover::{field, number, picture};
+    use std::io::{Cursor, Read};
+    let mut prefix = Vec::new();
+    file.take(6_500_000).read_to_end(&mut prefix).ok()?;
+    let mut packets = ogg::PacketReader::new(Cursor::new(prefix));
+    let head = packets.read_packet().ok()??;
+    let tags = packets.read_packet().ok()??;
+    if head.stream_serial() != tags.stream_serial() {
+        return None;
+    }
+    let mut buf = tags.data.strip_prefix(b"OpusTags")?;
+    field(&mut buf, false)?;
+    for _ in 0..number(&mut buf, false)?.min(4096) {
+        let Ok(tag) = std::str::from_utf8(field(&mut buf, false)?) else {
+            continue;
+        };
+        let Some((name, value)) = tag.split_once('=') else {
+            continue;
+        };
+        if name.eq_ignore_ascii_case("METADATA_BLOCK_PICTURE") {
+            if let Some(data) = picture(value.trim()) {
+                return Some(data);
+            }
+        }
+    }
+    None
+}
+
+pub(super) async fn cover(State(server): State<Shared>, Path(id): Path<String>) -> Response {
+    if !sync::audio_id(&id) {
+        return error(StatusCode::BAD_REQUEST, "Identificador de pista inválido.");
+    }
+    static COVERS: Semaphore = Semaphore::const_new(2);
+    let Ok(permit) = COVERS.try_acquire() else {
+        return error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Reintenta la portada más tarde.",
+        );
+    };
+    let art = spawn_blocking(move || {
+        let _keep = permit;
+        let (file, _) = sync::open_audio(&server.cache, &id.to_ascii_lowercase()).ok()?;
+        embedded_cover(file)
+    })
+    .await;
+    let Ok(Some(image)) = art else {
+        return error(
+            StatusCode::NOT_FOUND,
+            "La pista no tiene una portada disponible.",
+        );
+    };
+    let mime = if image.starts_with(b"\x89PNG") {
+        "image/png"
+    } else {
+        "image/jpeg"
+    };
+    (
+        [
+            (header::CONTENT_TYPE, mime),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        image,
+    )
+        .into_response()
 }
 
 // Compatibilidad con la aplicación 1.6.0.

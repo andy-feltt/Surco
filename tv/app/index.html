@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Surco</title>
 <link rel="stylesheet" href="tv.css">
+<link rel="stylesheet" href="personalizar.css">
 </head>
 <body>
 <div id="screen">
@@ -12,6 +13,9 @@
   <span class="brand"><i data-icon="disc"></i>SURCO</span>
   <div id="normalNav">
     <button id="libraryTab" aria-pressed="true"><i data-icon="library"></i>Biblioteca</button>
+    <button id="queueTab" aria-pressed="false" aria-controls="queueView"><i data-icon="queue"></i>Cola</button>
+    <button id="styleTab" aria-pressed="false" aria-controls="styleView"><i data-icon="disc"></i>Estilo</button>
+    <button id="statsTab" aria-pressed="false" aria-controls="statsView"><i data-icon="levels"></i>Estadísticas</button>
     <button id="connectView"><span id="light"></span><span id="linkLabel">Vincular PC</span></button>
   </div>
   <div id="readingNav" hidden>
@@ -28,7 +32,7 @@
 </header>
 <main id="home">
   <section id="player">
-    <div id="deck"><!-- VINYL --></div>
+    <div id="deck" aria-label="Reproductor. Desliza para cambiar de canción o mantén pulsado para elegir el estilo."><!-- VINYL --></div>
     <div class="meta">
       <div class="song"><h1 id="title"></h1><button id="favorite" aria-label="Favorita" aria-pressed="false" data-icon="heart"></button></div>
       <div class="song"><span id="artist"></span><span id="ordinal"></span></div>
@@ -47,6 +51,55 @@
     <div class="row" id="pages" hidden>
       <button id="before" aria-label="Página anterior">‹</button><span id="page"></span><button id="after" aria-label="Página siguiente">›</button>
     </div>
+  </section>
+  <section id="queueView" hidden>
+    <div class="row"><h2>Cola</h2><button id="queueReset"><i data-icon="retry"></i>Restablecer</button></div>
+    <p id="queueHelp" aria-live="polite"></p>
+    <div id="queueRows"></div>
+    <div class="row" id="queuePages">
+      <span id="queueCount"></span>
+      <button id="qBefore" aria-label="Página anterior de la cola">‹</button>
+      <button id="qAfter" aria-label="Página siguiente de la cola">›</button>
+    </div>
+  </section>
+  <section id="styleView" hidden>
+    <div class="row"><h2>Estilo</h2><button id="styleReset"><i data-icon="retry"></i>Restablecer</button></div>
+    <p>Usa ← → u OK para elegir. Se guarda al instante.</p>
+    <div id="styleOptions">
+      <button data-style="player">Reproductor</button>
+      <button data-style="vinyl">Vinilo</button>
+      <button data-style="base">Tocadiscos</button>
+      <button data-style="label" role="switch">Carátula en el vinilo</button>
+      <button data-style="dynamic" role="switch">Colores de la portada</button>
+      <button data-style="oled" role="switch">Modo OLED</button>
+    </div>
+  </section>
+  <section id="statsView" aria-labelledby="statsTitle" hidden>
+    <div class="row">
+      <h2 id="statsTitle">Tu música en cifras</h2>
+      <span id="statsStatus" role="status"></span>
+      <button id="statsScope" aria-label="Cambiar dispositivo con las flechas">
+        <span aria-hidden="true">‹</span><b id="statsDevice"></b><span aria-hidden="true">›</span>
+      </button>
+    </div>
+    <div id="statsHead">
+      <div><strong id="statsTime"></strong><span id="statsMinutes"></span></div>
+      <div><strong id="statsPlays"></strong><span>reproducciones</span></div>
+      <div><strong id="statsTracks"></strong><span>canciones distintas</span></div>
+      <div><strong id="statsSkips"></strong><span>saltos</span></div>
+    </div>
+    <div id="statsGrid">
+      <div><h3>Más reproducidas</h3><ol id="statsSongs"></ol></div>
+      <div><h3>Artistas favoritos</h3><ol id="statsArtists"></ol></div>
+      <div><h3>Géneros predominantes</h3><ol id="statsGenres"></ol></div>
+      <div><h3>Más saltadas</h3><ol id="statsSkipped"></ol></div>
+      <div><h3>Horario de escucha</h3><div id="statsHours"></div>
+        <div id="statsTicks"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+        <p id="statsPeak"></p>
+      </div>
+      <div><h3>Evolución por mes</h3><ol id="statsTrend"></ol></div>
+    </div>
+    <div id="statsTips">← → para cambiar de dispositivo · Cada reproducción cuenta a los 30 s o al llegar a la mitad de una pista corta.</div>
   </section>
   <section id="settings" hidden>
     <h2>Vincular PC</h2>
@@ -103,6 +156,8 @@
 <script src="icons.js"></script>
 <script src="demo.js"></script>
 <script src="playback.js"></script>
+<script src="personalizar.js"></script>
+<script src="stats.js"></script>
 <script src="tv.js"></script>
 </body>
 </html>

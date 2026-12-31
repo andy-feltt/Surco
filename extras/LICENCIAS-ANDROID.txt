@@ -1,4 +1,8 @@
 SURCO PARA ANDROID
+
+Lectura de códigos QR
+ZXing Core 3.5.3 · The ZXing Authors · Apache License 2.0 · https://github.com/zxing/zxing
+
 Licencias y avisos de las dependencias de Rust
 
 El inventario recoge las 44 dependencias externas de Cargo.lock del

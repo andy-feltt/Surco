@@ -92,6 +92,9 @@ final class LyricsClient {
             }
             main.post(() -> {
                 if (pending.remove(id, req)) {
+                    if (file != null && !"error".equals(answer.optString("kind"))) {
+                        try { answer.put("imported", true); } catch (JSONException ignored) {}
+                    }
                     engine.deliverLyrics(answer);
                     if (reload.remove(id)) load(id);
                 }

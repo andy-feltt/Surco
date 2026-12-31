@@ -1721,6 +1721,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "qrcode"
+version = "0.14.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1808,7 +1814,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -2061,10 +2067,11 @@ dependencies = [
 
 [[package]]
 name = "surco-pc"
-version = "1.6.1"
+version = "1.8.0"
 dependencies = [
  "ogg",
  "opus1",
+ "qrcode",
  "rfd",
  "serde_json",
  "surco",

@@ -1,7 +1,11 @@
 """Prueba HTTP de caja negra. Ejecutar con --live para descargar Discovery (CC BY)."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import hmac
 import json
+import base64
+import struct
 import os
 import re
 import socket
@@ -55,8 +59,44 @@ def verify_lyrics(http):
         http(path, dict(tied, **bad), method="PUT", expected=400)
     http(path, b"{}"+b" "*(2*1024*1024), method="PUT", expected=413)
     assert http(path) == tied
-    print("Letras, ajustes, validación y resolución de conflictos correctos.")
+    # Dos importaciones independientes, primero una letra LRC de PC,
+    # después una letra de texto plano importada en el móvil.
+    alias = "a3bc26ab-1872-484d-aefe-c378886631cf"
+    other = "b3bc26ab-1872-484d-aefe-c378886631cf"
+    original = http("/sync/audio/" + track)
+    assert http("/sync/audio/" + alias, original)["stored"]
+    assert http("/sync/audio/" + other, (SERVER.parent.parent / "demo/demo2.opus").read_bytes())["stored"]
+    item = {"name":"Igual","artist":"El mismo","version":1,"favorite":False,"genre":"Jazz"}
+    merged = http("/sync", {"tracks":{alias:item,other:item}})
+    assert merged["tracks"][alias]["genre"] == "Jazz"
+    assert merged["lyrics"][alias] == merged["lyrics"][track]
+    assert other not in merged["lyrics"]
+    assert http(endpoint+alias)==tied
+    text = dict(tied, offset=0, version=tied["version"]+10, lines=[dict(ms=-1,text="Verso importado")])
+    assert http(endpoint+alias,text,method="PUT")["ok"]
+    assert lyrics()[track]["version"]==text["version"] and http(path)==text
+    print("Letras manuales LRC y TXT, copias idénticas, ajustes y conflictos correctos.")
 
+
+def verify_stats(http):
+    def snapshot(prefix, label, ms):
+        return {"id":prefix*32,"label":label,"version":2,
+                "tracks":{"demo1":{"title":"Marea","artist":"Isla","genre":"Rock","ms":ms,"plays":1,"skips":0}},
+                "hours":[0]*23+[ms],"months":{"2026-11":{"demo1":{"ms":ms,"plays":1}}}}
+    pc = snapshot("a","Windows",33000)
+    mobile = snapshot("b","Android",32000)
+    tv = snapshot("c","LG webOS",31000)
+    ep = "/sync/stats"
+    http(ep,pc,expected=401,code="invalid")
+    assert http(ep,pc)=={"devices":[]}
+    assert http(ep,mobile)=={"devices":[pc]}
+    assert http(ep,mobile)=={"devices":[pc]}
+    assert http(ep,dict(mobile,version=1,hours=[0]*24))=={"devices":[pc]}
+    assert http(ep,tv)=={"devices":[pc,mobile]}
+    assert http(ep,pc)=={"devices":[mobile,tv]}
+    for invalid in [dict(pc,id="../archivo"),dict(pc,version=-1),dict(pc,hours=[0]*23),dict(pc,months={"2026-13":{}})]:
+        http(ep,invalid,expected=400)
+    print("Estadísticas de tres equipos sin duplicados ni retrocesos de versión.")
 
 def verify_sync(http, data):
     """Dos bibliotecas y una caché de descargas. No requiere acceso a Internet."""
@@ -147,9 +187,26 @@ def verify_tv(base, key, http):
     for origin in ["null", "file://", "file://app.surco.tv", "file://app.surco.tv-webos"]:
         preflight("/health", "GET", origin, "X-Surco-Key")
     preflight("/sync", "POST")
+    preflight("/sync/stats", "POST")
     preflight(lyrics, "GET")
     preflight(lyrics, "PUT")
     preflight(audio, "GET")
+    preflight("/tv/cover/" + track, "GET")
+    http("/tv/cover/" + track, expected=401, code="invalid")
+    http("/tv/cover/" + track, expected=404)
+    http("/tv/cover/..%2Fclave.txt", expected=400)
+    # Una portada PNG mínima en un Opus distinto comprueba el recorrido completo.
+    png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X91sAAAAASUVORK5CYII=")
+    picture = struct.pack(">II",3,9) + b"image/png" + struct.pack(">IIIIII",0,1,1,16,0,len(png)) + png
+    tagged = subprocess.check_output(["ffmpeg", "-nostdin", "-loglevel", "error", "-i",
+        str(SERVER.parent.parent / "demo" / "demo1.opus"), "-c:a", "copy", "-metadata",
+        "METADATA_BLOCK_PICTURE=" + base64.b64encode(picture).decode(), "-f","opus","pipe:1"])
+    art_id = "pcdeaddeaddeadfeed"
+    http("/sync/audio/" + art_id, tagged)
+    req = urllib.request.Request(base + "/tv/cover/" + art_id, headers={"X-Surco-Key":key,"Origin":"null"})
+    with urllib.request.urlopen(req, timeout=10) as response:
+        assert response.headers["Content-Type"]=="image/png" and response.read()==png
+        assert response.headers["Access-Control-Allow-Origin"]=="null"
     preflight(play, "POST")
     preflight(play, "GET", allowed=False)
     preflight(play, "POST", headers="range", allowed=False)
@@ -294,8 +351,19 @@ def run():
                     assert error.code == expected, str(error)
                     assert json.load(error)["error"]
 
-            assert http("/health") == {"ok": True, "name": "Surco", "sync": 1, "lyrics": 1,
-                                       "tv": 1, "tvStream": 1}
+            health = http("/health")
+            assert health["name"]=="Surco" and health["ok"]
+            assert all(health[k]==1 for k in ("sync","lyrics","tv","tvStream","tvCover","stats"))
+            with urllib.request.urlopen(base+"/discover",timeout=3) as res:
+                identity = json.load(res)
+            assert len(identity["serverId"])==32 and identity["serverId"]==health["serverId"]
+            assert "key" not in identity and "proof" not in identity
+            nonce="ba"*16
+            answer=http("/discover?nonce="+nonce, code="invalid")
+            msg=f"SURCO/1 {nonce} {answer['ip']} {answer['port']}"
+            assert hmac.compare_digest(answer["proof"],hmac.new(key.encode(), msg.encode(), hashlib.sha256).hexdigest())
+            http("/discover?nonce=no", expected=400, code="invalid")
+            verify_stats(http)
             for path in ["/health", "/jobs/a", "/audio/a"]:
                 http(path, expected=401, code="invalid")
             http("/jobs", {"url": "https://youtu.be/abcdefghijk"}, 401, "invalid")

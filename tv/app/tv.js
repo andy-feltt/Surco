@@ -10,7 +10,9 @@ const demos = [
 ];
 const byId = id => songs.find(s => s.id === id);
 const demo = id => demos.find(s => s.id === id);
-const art = id => demo(id) ? id+'.jpg' : 'disc.svg';
+const covers = new Map();
+let coverRequest = null;
+const art = id => demo(id) ? id+'.jpg' : covers.get(id) || 'disc.svg';
 const text = (id, value) => { $(id).textContent = value; };
 const pressed = (id,yes) => $(id).setAttribute('aria-pressed',String(!!yes));
 const focus = id => $(id).focus({preventScroll:true});
@@ -40,9 +42,15 @@ function save(key,value) {
     else localStorage.setItem('surco.'+key,JSON.stringify(value));
   } catch (_) { toast('La TV no pudo guardar tus preferencias.'); }
 }
+const listening=createHistory(read,save);
 const localFav = read('demo.favs',{});
 const samples = () => demos.map(d => Object.assign({},d,{favorite:!!localFav[d.id],version:0}));
 let songs = samples(), current = songs[0], queue = [], page = 0, sort = 0, favorites = false;
+let visible = [], manualIds = null, panel='library', queueStart=0, moving=null, drag=null, resumeId='';
+const queueWindow=5;
+const panels={libraryTab:'library',queueTab:'queueView',styleTab:'styleView',statsTab:'statsView',connectView:'settings'};
+const tabs=Object.keys(panels);
+const styles=window.SurcoStyle;
 let repeat = false, shuffle = false, reading = false;
 let generation = 0, account = null, online = false, epoch = 0, polling = false, stamps = {};
 let sheet = null, line = -1, cursor = -1, resume, editing = false, lyricToken = 0;
@@ -56,22 +64,95 @@ function endpoint(raw) {
       !(a===10 || a===127 || (a===172 && b>=16 && b<=31) || (a===192 && b===168))) return '';
   return 'http://'+ip.join('.')+':'+port;
 }
-function request(peer,path,body,method) {
-  return new Promise((resolve,reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open(method || (body?'POST':'GET'),peer.host+path);
-    xhr.responseType = 'json';
-    xhr.timeout = 12000;
-    xhr.setRequestHeader('X-Surco-Key', peer.code);
-    if (body) xhr.setRequestHeader('Content-Type','application/json');
-    xhr.onload = () => {
-      if (xhr.status>=200 && xhr.status<300 && xhr.response) resolve(xhr.response);
-      else reject(Error(xhr.status===401 || xhr.status===403 ? 'Revisa la clave de conexión.' :
-        'No se pudo completar la solicitud en la PC.'));
-    };
-    xhr.onerror = xhr.ontimeout = xhr.onabort = () => reject(Error('Sin conexión. Revisa la dirección y la red de la PC.'));
-    xhr.send(body ? JSON.stringify(body) : null);
-  });
+// Comprueba el identificador persistente antes de enviar una clave guardada.
+// El televisor puede resolver el nombre .local de la PC cuando cambia su IPv4.
+// Nunca se prueban direcciones sucesivas de la subred.
+const verified=new WeakMap();
+const validServer=id=>typeof id==='string' && /^[0-9a-f]{32}$/.test(id);
+const localName=name=>typeof name==='string' &&
+  /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.local$/i.test(name) ? name.toLowerCase() : '';
+async function jsonRequest(host,path,body,method,key,timeout=12000) {
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeout);
+  try {
+    const headers={};
+    if (key) headers['X-Surco-Key']=key;
+    if (body) headers['Content-Type']='application/json';
+    const r=await fetch(host+path,{method:method || (body?'POST':'GET'),headers,
+      redirect:'error',credentials:'omit',cache:'no-store',signal:controller.signal,
+      body:body ? JSON.stringify(body) : undefined});
+    if (r.status===401 || r.status===403) throw Error('Revisa la clave de conexión.');
+    if (!r.ok) throw Error('No se pudo completar la solicitud en la PC.');
+    return await r.json();
+  } catch (e) {
+    if (e.name==='Error') throw e;
+    throw Error('Sin conexión. Revisa la dirección y la red de la PC.');
+  } finally { clearTimeout(timer); }
+}
+async function locate(peer) {
+  const probe=async host=>{
+    try {
+      // Si webOS ofrece Web Crypto, exige también una prueba nueva de la clave.
+      // Sin esta API solo permite la misma dirección introducida por el usuario.
+      const nonce=crypto.subtle ? Array.from(crypto.getRandomValues(new Uint8Array(16)),
+        n=>n.toString(16).padStart(2,'0')).join('') : '';
+      if (!nonce && host!==peer.host) return null;
+      const info=await jsonRequest(host,'/discover'+(nonce?'?nonce='+nonce:''),null,'GET',null,2500);
+      if (!info || info.name!=='Surco' || info.serverId!==peer.serverId) return null;
+      if (nonce) {
+        if (info.nonce!==nonce || !/^[0-9a-f]{64}$/.test(info.proof)) return null;
+        const encoder=new TextEncoder();
+        const key=await crypto.subtle.importKey('raw',encoder.encode(peer.code),
+          {name:'HMAC',hash:'SHA-256'},false,['verify']);
+        const bytes=Uint8Array.from(info.proof.match(/../g),part=>parseInt(part,16));
+        const msg=encoder.encode('SURCO/1 '+nonce+' '+info.ip+' '+info.port);
+        if (!await crypto.subtle.verify('HMAC',key,bytes,msg)) return null;
+        const reported=endpoint(String(info.ip)+':'+info.port);
+        if (!reported || (endpoint(host) && reported!==host)) return null;
+      }
+      return info;
+    } catch (_) { /* La IP anterior puede estar en uso o ya no responder. */ }
+    return null;
+  };
+  if (await probe(peer.host)) return;
+  const name=localName(peer.hostname);
+  if (name && crypto.subtle) {
+    const port=peer.host.split(':').pop();
+    const match=await probe('http://'+name+':'+port);
+    if (match) {
+      const host=endpoint(String(match.ip)+':'+port);
+      if (host && await probe(host)) {
+        peer.host=host;
+        if (peer===account) {
+          $('address').value=host;
+          save('pc',peer);
+        }
+        return;
+      }
+    }
+  }
+  throw Error('No se encontró tu PC. Revisa la red o escribe su nueva IP.');
+}
+async function verifyPeer(peer) {
+  if (!validServer(peer.serverId)) return;
+  const last=verified.get(peer);
+  if (last && last.check) return last.check;
+  if (last && performance.now()-last.at<2500) return;
+  const check=locate(peer);
+  verified.set(peer,{check});
+  try {
+    await check;
+    verified.set(peer,{at:performance.now()});
+  } catch (e) {
+    verified.delete(peer);
+    throw e;
+  }
+}
+async function request(peer,path,body,method) {
+  const token=epoch;
+  await verifyPeer(peer);
+  if (token!==epoch) throw Error('La conexión cambió.');
+  return jsonRequest(peer.host,path,body,method,peer.code);
 }
 function connection(state,message) {
   online = state==='online';
@@ -82,18 +163,23 @@ function connection(state,message) {
   $('forget').hidden = !account;
 }
 function applyCatalog(data) {
-  const next = Object.keys(data.tracks).filter(id=>/^[a-z0-9_-]+$/i.test(id)).map(id => {
+  const next = Object.keys(data.tracks).filter(id=>/^[a-z0-9_-]{1,100}$/i.test(id) && id!=='__proto__').map(id => {
     const d = demo(id) || {}, t = data.tracks[id];
-    return {id,name:t.name || d.name || id,artist:t.artist || d.artist || '',version:t.version,favorite:t.favorite};
+    return {id,name:t.name || d.name || id,artist:t.artist || d.artist || '',genre:t.genre || '',version:t.version,favorite:t.favorite};
   });
   const before = JSON.stringify(songs);
   if (JSON.stringify(next)!==before) songs = next.length ? next : samples();
   const old = stamps[current.id];
   stamps = data.lyrics || {};
-  if (!byId(current.id)) select(songs[0],false);
+  if (resumeId && byId(resumeId) && audio.paused && !audio.waiting && !audio.currentTime) {
+    const next=byId(resumeId);
+    resumeId='';
+    select(next,false);
+  } else if (!byId(current.id)) select(songs[0],false);
   else {
     current = byId(current.id);
-    if (JSON.stringify(old)!==JSON.stringify(stamps[current.id])) loadLyrics();
+    if (JSON.stringify(old)!==JSON.stringify(stamps[current.id]) ||
+        (!sheet && stamps[current.id])) loadLyrics();
   }
   if (JSON.stringify(songs)!==before) { metadata(); renderList(); }
 
@@ -106,37 +192,58 @@ async function pair() {
   if (!host) { text('syncStatus','Escribe una dirección IP de la red privada.'); focus('address'); return; }
   if (!/^[0-9a-f]{12}$/.test(code)) { text('syncStatus','La clave tiene 12 caracteres del 0 al 9 y de la a a la f.'); focus('code'); return; }
   const peer = {host,code}, ticket = ++epoch;
+  if (account && account.code===code && validServer(account.serverId)) {
+    peer.serverId=account.serverId;
+    peer.hostname=localName(account.hostname);
+  }
   $('connect').setAttribute('aria-busy','true');
   connection('busy','Conectando con Surco…');
   try {
     const health = await request(peer,'/health');
+    if (ticket!==epoch) return;
     if (health.tv!==1 || health.name!=='Surco') throw Error('Abre Surco 1.6 o posterior en la PC.');
+    if (peer.serverId && peer.serverId!==health.serverId) throw Error('Se encontró otra PC. Revisa la vinculación.');
+    if (validServer(health.serverId)) {
+      peer.serverId=health.serverId;
+      peer.hostname=localName(health.hostname);
+      peer.stats=health.stats===1;
+      verified.set(peer,{at:performance.now()});
+    }
     const data = await request(peer,'/sync',{tracks:{}});
     if (ticket!==epoch) return;
-    const changed = account && (host!==account.host || code!==account.code);
+    const changed = account && (code!==account.code ||
+      (peer.host!==account.host && (!peer.serverId || peer.serverId!==account.serverId)));
     peer.stream = health.tvStream===1;
+    peer.covers = health.tvCover===1;
+    if (changed || !account) { clearCovers(); clearQueue(); }
     account = peer;
     save('pc',peer);
+    $('address').value=peer.host;
+    listening.linked(peer);
+    listening.sync(peer,request);
     if (changed) { stamps = {}; select(samples()[0],false); }
     connection('online','PC conectada');
     applyCatalog(data);
-    if (!$('settings').hidden) { settings(false); focus('libraryTab'); }
+    updateCover();
+    if (panel==='settings') showPanel('library');
     toast('Biblioteca sincronizada');
   } catch (e) {
-    if (ticket===epoch) connection('',e.message);
+    if (ticket===epoch) { connection('',e.message); listening.offline(); }
   } finally { if (ticket===epoch) $('connect').removeAttribute('aria-busy'); }
 }
 async function refresh() {
-  if (!account || polling || pending || !$('versions').hidden || document.hidden || !$('settings').hidden || $('connect').hasAttribute('aria-busy')) return;
+  if (!account || polling || pending || moving || drag || !$('versions').hidden || document.hidden || panel==='settings' || $('connect').hasAttribute('aria-busy')) return;
   const ticket = epoch, before=generation;
   polling = true;
   try {
     const data = await request(account,'/sync',{tracks:{}});
-    if (ticket!==epoch || before!==generation || pending || !$('versions').hidden) return;
+    if (ticket!==epoch || before!==generation || pending || moving || drag || !$('versions').hidden) return;
     connection('online','PC conectada');
     applyCatalog(data);
-    if (!sheet && stamps[current.id]) loadLyrics();
-  } catch (e) { if (ticket===epoch) connection('',e.message); }
+    listening.sync(account,request);
+  } catch (e) {
+    if (ticket===epoch) { connection('',e.message); listening.offline(); }
+  }
   finally { polling = false; }
 }
 function publish(send,undo) {
@@ -152,24 +259,39 @@ function publish(send,undo) {
     toast('No se guardó el cambio. '+e.message);
   }).then(() => { pending--; });
 }
-function settings(show) {
-  $('library').hidden = show;
-  $('settings').hidden = !show;
-  pressed('libraryTab',!show);
-  pressed('connectView',show);
-  if (show) focus(account?'connect':'address');
+function showPanel(next) {
+  finishMove(true);
+  cancelDrag();
+  panel=next;
+  $('player').hidden=next==='statsView';
+  for (const id of Object.keys(panels)) {
+    const selected=panels[id]===panel;
+    $(panels[id]).hidden=!selected;
+    pressed(id,selected);
+  }
+  if (next==='settings') focus(account?'connect':'address');
+  else if (next==='statsView') {
+    listening.render(); focus('statsScope'); refresh();
+  }
+  else if (next==='queueView') revealQueue(queue.indexOf(current));
+  else if (next==='styleView') { renderStyles(); $('styleOptions').firstElementChild.focus(); }
   else focus('libraryTab');
 }
-$('connectView').onclick = () => settings($('settings').hidden);
-$('libraryTab').onclick = () => { settings(false); focus('all'); };
+for (const id of Object.keys(panels)) $(id).onclick=()=>{
+  showPanel(panel===panels[id]?'library':panels[id]);
+  if (id==='libraryTab') focus('all');
+};
+$('statsScope').onclick=e=>listening.cycle(e.target===$('statsScope').firstElementChild?-1:1);
 $('connect').onclick = pair;
 $('forget').onclick = () => {
   epoch++;
   account = null;
+  listening.linked(null);
   save('pc',null);
   $('address').value = $('code').value = '';
   $('connect').removeAttribute('aria-busy');
   connection('','PC desvinculada');
+  clearCovers(); clearQueue();
   stamps = {}; songs = samples();
   select(songs[0],false); focus('address');
 };
@@ -183,21 +305,28 @@ function ordinal() {
 function renderList() {
   const active = document.activeElement, saved = active.dataset.id;
   const term = normalize($('query').value.trim());
-  queue = songs.filter(t => (!favorites || t.favorite) && normalize(t.name+' '+t.artist).includes(term));
-  queue.sort((a,b) => (sort ? a.artist.localeCompare(b.artist,'es') : 0) || a.name.localeCompare(b.name,'es'));
+  visible = songs.filter(t => (!favorites || t.favorite) && normalize(t.name+' '+t.artist).includes(term));
+  visible.sort((a,b) => (sort ? a.artist.localeCompare(b.artist,'es') : 0) || a.name.localeCompare(b.name,'es'));
+  // Al editar la cola, su orden deja de depender de las búsquedas y de las favoritas.
+  if (manualIds) {
+    const available=new Map(songs.map(t=>[t.id,t]));
+    queue=manualIds.map(id=>available.get(id)).filter(Boolean);
+  } else queue=(visible.length?visible:songs).slice();
+  if (!queue.includes(current)) queue.unshift(current);
+  if (panel==='queueView' && !drag && !moving) renderQueue();
   ordinal();
-  const n = pageSize(), count = Math.max(1,Math.ceil(queue.length/n));
+  const n = pageSize(), count = Math.max(1,Math.ceil(visible.length/n));
   page = clamp(page,0,count-1);
   text('page',(page+1)+' / '+count);
-  text('total',queue.length+' '+(queue.length===1?'pista':'pistas'));
-  $('noTracks').hidden = !!queue.length;
+  text('total',visible.length+' '+(visible.length===1?'pista':'pistas'));
+  $('noTracks').hidden = !!visible.length;
   $('pages').hidden = count<=1;
   $('library').classList.toggle('paged',count>1);
   $('before').disabled = !page;
   $('after').disabled = page===count-1;
   const list = $('tracks');
   list.textContent = '';
-  for (const t of queue.slice(page*n,page*n+n)) {
+  for (const t of visible.slice(page*n,page*n+n)) {
     const row = document.createElement('button');
     const selected = t.id===current.id;
     row.className = 'track'+(selected?' selected':'');
@@ -240,11 +369,333 @@ function turn(delta) {
 }
 $('before').onclick = () => turn(-1);
 $('after').onclick = () => turn(1);
+
+// La TV persiste solo los identificadores. El catálogo de la PC y los
+// archivos de la biblioteca no se modifican al quitar pistas de la cola.
+const queueRows=$('queueRows');
+const queuePage=i=>Math.floor(Math.max(i,0)/queueWindow)*queueWindow;
+function clearQueue() {
+  manualIds=null;
+  resumeId='';
+  queueStart=0;
+  save('queue',null);
+  save('queueCurrent',null);
+}
+function commitQueue() {
+  manualIds=queue.map(t=>t.id);
+  save('queue',manualIds);
+  save('queueCurrent',current.id);
+  ordinal();
+}
+function queueFocus(index,col=0) {
+  const row=queueRows.children[index-queueStart];
+  if (!row) return;
+  const btn=row.children[col];
+  (btn && !btn.disabled ? btn : row.firstElementChild).focus({preventScroll:true});
+}
+function renderQueue(index,column) {
+  const active=document.activeElement;
+  const prior=active.closest('.qRow');
+  if (prior && index===undefined && !drag) {
+    index=queue.findIndex(t=>t.id===prior.dataset.track);
+    column=Array.from(prior.children).indexOf(active);
+  }
+  const last=Math.max(0,queue.length-1);
+  if (index!==undefined) {
+    index=clamp(index,0,last);
+    queueStart=queuePage(index);
+  } else queueStart=Math.min(queueStart,queuePage(last));
+  queueRows.textContent='';
+  text('queueHelp',moving?'↑ ↓ para mover · OK para guardar · Atrás para cancelar':
+    'Mueve con ☰ o arrastra. Desliza a un lado para quitar.');
+  for (const [i,t] of queue.slice(queueStart,queueStart+queueWindow).entries()) {
+    const row=document.createElement('div');
+    const selected=t.id===current.id;
+    const picked=!!moving && t.id===moving.id;
+    row.className='qRow'+(picked?' moving':'');
+    row.dataset.track=t.id;
+    row.innerHTML='<button class="track"><img alt=""><div><b></b><span></span></div></button>'+
+      '<button class="qHandle"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">'+
+      '<path d="M5 8h14M5 12h14M5 16h14"/></svg></button><button class="qDelete">'+icon('close')+'</button>';
+    const [song,handle,remove]=row.children;
+    song.classList.toggle('selected',selected);
+    song.setAttribute('aria-current',String(selected));
+    song.querySelector('img').src=art(t.id);
+    song.querySelector('b').textContent=t.name;
+    song.querySelector('span').textContent=(queueStart+i+1)+' · '+(selected?'Pista actual':t.artist || 'Sin artista');
+    handle.setAttribute('aria-label',(picked?'Guardar posición de ':'Mover ')+t.name);
+    handle.setAttribute('aria-pressed',String(picked));
+    remove.setAttribute('aria-label','Quitar de la cola '+t.name);
+    remove.disabled=selected;
+    song.onclick=()=>select(t,true);
+    handle.onclick=()=>{
+      if (moving) return finishMove(moving.id!==t.id);
+      moving={id:t.id,original:queue.slice()};
+      renderQueue(queue.indexOf(t),1);
+    };
+    remove.onclick=()=>removeFromQueue(t.id);
+    queueRows.appendChild(row);
+  }
+  const end=Math.min(queue.length,queueStart+queueWindow);
+  text('queueCount',(queueStart+1)+' – '+end+' de '+queue.length);
+  $('qBefore').disabled=queueStart===0 || !!moving;
+  $('qAfter').disabled=end>=queue.length || !!moving;
+  $('qBefore').hidden=$('qAfter').hidden=queue.length<=queueWindow;
+  if (index!==undefined) queueFocus(index,column);
+}
+function revealQueue(index) {
+  renderQueue(clamp(index,0,queue.length-1),0);
+}
+function finishMove(cancel) {
+  if (!moving) return;
+  const {id,original}=moving;
+  moving=null;
+  if (cancel) queue=original;
+  else commitQueue();
+  renderQueue(queue.findIndex(t=>t.id===id),1);
+}
+function moveInQueue(from,to) {
+  if (from<0 || to<0 || to>=queue.length || from===to) return;
+  queue.splice(to,0,queue.splice(from,1)[0]);
+  if (!moving) commitQueue();
+  renderQueue(to,1);
+}
+function removeFromQueue(id) {
+  finishMove(true);
+  const index=queue.findIndex(t=>t.id===id);
+  if (index<0) return;
+  if (id===current.id) return toast('Cambia de canción para quitar la pista actual.');
+  queue.splice(index,1);
+  commitQueue();
+  renderQueue(Math.min(index,queue.length-1),0);
+  toast('Pista quitada de la cola');
+}
+$('qBefore').onclick=()=>revealQueue(queueStart-queueWindow);
+$('qAfter').onclick=()=>revealQueue(queueStart+queueWindow);
+$('queueReset').onclick=()=>{
+  finishMove(true);
+  clearQueue(); renderList(); revealQueue(queue.indexOf(current));
+  toast('Cola restablecida según la biblioteca');
+};
+
+// Captura en el contenedor: los botones pueden cambiar de página durante
+// el arrastre. El catálogo se aplaza hasta confirmar o cancelar el gesto.
+function clearDragMarks() {
+  for (const row of queueRows.children) {
+    delete row.dataset.target;
+    row.classList.remove('lifted','swiping');
+    row.style.transform='';
+  }
+}
+function cancelDrag() {
+  if (!drag) return;
+  clearTimeout(drag.timer);
+  const restore=drag.start;
+  drag=null;
+  clearDragMarks();
+  if (queueStart!==restore) { queueStart=restore; renderQueue(); }
+}
+function markDrag() {
+  const row=queueRows.children[drag.from-queueStart];
+  if (row) row.classList.add('lifted');
+  for (const [i,btn] of Array.from(queueRows.children).entries()) {
+    if (drag.to===queueStart+i && drag.to!==drag.from)
+      btn.dataset.target=drag.to<drag.from?'up':'down';
+    else delete btn.dataset.target;
+  }
+}
+function edgeScroll(delta) {
+  if (drag.edge===delta) return;
+  clearTimeout(drag.timer);
+  drag.edge=delta;
+  if (!delta) return;
+  const currentDrag=drag;
+  const scroll=()=>{
+    if (drag!==currentDrag) return;
+    const next=queueStart+delta*queueWindow;
+    if (next<0 || next>=queue.length) return;
+    queueStart=next;
+    renderQueue();
+    drag.to=delta<0 ? next : Math.min(next+queueWindow,queue.length)-1;
+    markDrag();
+    drag.timer=setTimeout(scroll,680);
+  };
+  drag.timer=setTimeout(scroll,600);
+}
+let suppressQueueClick=false;
+queueRows.addEventListener('click',e=>{
+  if (!suppressQueueClick || !e.detail) return;
+  e.preventDefault(); e.stopPropagation();
+},true);
+queueRows.ondragstart=queueRows.oncontextmenu=e=>e.preventDefault();
+queueRows.onpointerdown=e=>{
+  const row=e.target.closest('.qRow');
+  if (drag || moving || !row || e.button!==0 || e.target.closest('.qDelete')) return;
+  const from=queue.findIndex(t=>t.id===row.dataset.track);
+  drag={id:e.pointerId,from,to:from,start:queueStart,x:e.clientX,y:e.clientY};
+  suppressQueueClick=false;
+};
+queueRows.onpointermove=e=>{
+  if (!drag || drag.id!==e.pointerId) return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  const rect=queueRows.getBoundingClientRect();
+  const scale=screen.getBoundingClientRect().width/1920;
+  if (!drag.axis) {
+    if (Math.hypot(dx,dy)<12*scale) return;
+    drag.axis=Math.abs(dx)>Math.abs(dy)?'x':'y';
+    queueRows.setPointerCapture(e.pointerId);
+  }
+  if (drag.axis==='x') {
+    const row=queueRows.children[drag.from-queueStart];
+    row.style.transform='translateX('+clamp(dx/scale,-100,100)+'px)';
+    row.classList.toggle('swiping',Math.abs(dx)>100*scale);
+  } else {
+    const count=queueRows.children.length;
+    const pos=clamp(Math.floor((e.clientY-rect.top)*count/rect.height),0,count-1);
+    drag.to=queueStart+pos;
+    markDrag();
+    edgeScroll(e.clientY<rect.top+20*scale?-1:e.clientY>rect.bottom-20*scale?1:0);
+  }
+};
+window.addEventListener('pointerup',e=>{
+  if (!drag || drag.id!==e.pointerId) return;
+  const {axis,x,from,to}=drag;
+  clearTimeout(drag.timer);
+  drag=null;
+  if (!axis) return;
+  suppressQueueClick=true;
+  setTimeout(()=>{suppressQueueClick=false;},0);
+  clearDragMarks();
+  if (axis==='x' && Math.abs(e.clientX-x)>100*screen.getBoundingClientRect().width/1920) {
+    removeFromQueue(queue[from].id);
+  } else if (axis==='y') moveInQueue(from,to);
+});
+window.addEventListener('pointercancel',cancelDrag);
+queueRows.onlostpointercapture=e=>{
+  if (e.target===queueRows && drag && e.pointerId===drag.id) cancelDrag();
+};
+window.addEventListener('blur',cancelDrag);
+
+// La portada se recibe con la misma clave que el catálogo. La URL local que
+// se comparte con el tocadiscos no contiene ni la clave ni la IP del usuario.
+function clearCovers() {
+  if (coverRequest) coverRequest.abort();
+  coverRequest=null;
+  for (const url of covers.values()) if (url) URL.revokeObjectURL(url);
+  covers.clear();
+}
+function paintCover() {
+  const cover=art(current.id);
+  if ($('cover').getAttribute('src')!==cover) $('cover').src=cover;
+  styles.update({cover,playing:!audio.paused});
+  for (const img of document.querySelectorAll('[data-id] img,[data-track] img')) {
+    const row=img.closest('[data-id],[data-track]');
+    const url=art(row.dataset.id || row.dataset.track);
+    if (url!==img.getAttribute('src')) img.src=url;
+  }
+}
+async function updateCover() {
+  const id=current.id;
+  paintCover();
+  if (coverRequest && coverRequest.track===id) return;
+  if (coverRequest) { coverRequest.abort(); coverRequest=null; }
+  if (demo(id) || !account || !account.covers || !online || covers.has(id)) return;
+  const peer=account;
+  try { await verifyPeer(peer); } catch (_) { return; }
+  if (peer!==account || id!==current.id || coverRequest || covers.has(id)) return;
+  const xhr=coverRequest=new XMLHttpRequest();
+  xhr.track=id;
+  xhr.open('GET',account.host+'/tv/cover/'+encodeURIComponent(id));
+  xhr.setRequestHeader('X-Surco-Key',account.code);
+  xhr.responseType='blob';
+  xhr.timeout=12000;
+  xhr.onprogress=e=>{ if (e.loaded>4*1024*1024) xhr.abort(); };
+  xhr.onloadend=()=>{
+    if (coverRequest!==xhr) return;
+    coverRequest=null;
+    if (current.id!==id) return;
+    const img=xhr.response;
+    if (xhr.status===200 && img && img.size && img.size<=4*1024*1024 && /^(image\/jpeg|image\/png)$/.test(img.type)) {
+      try { covers.set(id,URL.createObjectURL(img)); }
+      catch (_) { covers.set(id,null); }
+    } else if (xhr.status===404) covers.set(id,null);
+    if (covers.size>5) {
+      const first=covers.keys().next().value;
+      if (covers.get(first)) URL.revokeObjectURL(covers.get(first));
+      covers.delete(first);
+    }
+    paintCover();
+  };
+  xhr.send();
+}
+
+// El mismo panel sirve para el puntero, las flechas del mando y la pulsación larga.
+function renderStyles() {
+  const prefs=styles.settings();
+  for (const button of $('styleOptions').children) {
+    const key=button.dataset.style, choices=styles.catalog[key];
+    const field=button.querySelector('strong');
+    button.disabled=prefs.player!=='turntable' && ['base','vinyl','label'].includes(key);
+    if (choices) {
+      const value=choices.find(pair=>pair[0]===prefs[key]) || choices[0];
+      field.querySelector('span').textContent=value[1];
+    } else button.setAttribute('aria-checked',String(prefs[key]));
+  }
+}
+function changeStyle(button,direction) {
+  const key=button.dataset.style, value=styles.settings()[key], choices=styles.catalog[key];
+  if (choices) {
+    const i=choices.findIndex(pair=>pair[0]===value);
+    styles.set({[key]:choices[(i+direction+choices.length)%choices.length][0]});
+  } else styles.set({[key]:!value});
+  renderStyles();
+}
+for (const button of $('styleOptions').children) {
+  const field=document.createElement('strong');
+  if (styles.catalog[button.dataset.style]) {
+    field.innerHTML='<em aria-hidden="true">‹</em><span></span><em aria-hidden="true">›</em>';
+  }
+  button.appendChild(field);
+  button.onclick=e=>changeStyle(button,e.target===field.firstChild?-1:1);
+}
+$('styleReset').onclick=()=>{ styles.reset(); renderStyles(); };
+
+function deckGestures() {
+  const deck=$('deck');
+  let pointer=null, timer;
+  function clear() { clearTimeout(timer); pointer=null; }
+  deck.oncontextmenu=e=>e.preventDefault();
+  deck.ondragstart=e=>e.preventDefault();
+  deck.onpointerdown=e=>{
+    if (e.button!==0 || pointer) return;
+    e.preventDefault();
+    pointer={id:e.pointerId,x:e.clientX,y:e.clientY};
+    deck.setPointerCapture(e.pointerId);
+    timer=setTimeout(()=>{
+      clear();
+      if (!reading) showPanel('styleView');
+    },550);
+  };
+  deck.onpointermove=e=>{
+    if (!pointer || pointer.id!==e.pointerId) return;
+    if (Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y)>12) clearTimeout(timer);
+  };
+  deck.onpointerup=e=>{
+    if (!pointer || pointer.id!==e.pointerId) return;
+    const dx=e.clientX-pointer.x, dy=e.clientY-pointer.y;
+    clear();
+    if (Math.abs(dx)>deck.getBoundingClientRect().width*.14 && Math.abs(dx)>1.5*Math.abs(dy)) step(dx<0?1:-1);
+  };
+  deck.onpointercancel=deck.onlostpointercapture=clear;
+  window.addEventListener('blur',clear);
+}
+deckGestures();
+
 function metadata() {
   text('title',current.name); text('nowTitle',current.name);
   text('artist',current.artist); text('nowArtist',current.artist);
   $('artist').hidden = !current.artist;
-  $('cover').src = art(current.id);
+  updateCover();
   ordinal();
   pressed('favorite',current.favorite);
 }
@@ -259,17 +710,26 @@ $('favorite').onclick = () => {
     const tracks = {};
     const version = t.version = Math.max(Date.now(),t.version+1);
     tracks[t.id] = {favorite:t.favorite,version,name:t.name,artist:t.artist};
+    if (t.genre) tracks[t.id].genre=t.genre;
     publish(peer => request(peer,'/sync',{tracks}), () => {
       if (t.version===version) { t.favorite=was; metadata(); renderList(); }
     });
   }
 };
 const audio=createPlayback($('music'),{
-  peer:()=>account,toast,dismiss:()=>{ $('toast').hidden=true; },
+  peer:()=>account,verifyPeer,toast,dismiss:()=>{ $('toast').hidden=true; },
   progress,state:playState,
-  ended:()=>{ if (repeat) { seek(0); play(); } else step(1); }
+  ended:()=>{
+    if (repeat) { listening.finish(current,audio,false); seek(0); play(); }
+    else step(1,true);
+  }
 });
-const {play,pause,seek}=audio;
+const {play,pause}=audio;
+function seek(position) {
+  listening.sample(current,audio);
+  listening.discontinuity();
+  audio.seek(position);
+}
 function clock(t) {
   t=Math.floor(t || 0);
   return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
@@ -277,34 +737,51 @@ function clock(t) {
 const bars = [14,22,18,34,19,40,27,26,48,22,36,30,19,28,25,36,28,22,42,19,25,17,33,20,15]
   .map(h => { const b=document.createElement('i'); b.style.height=h+'px'; $('wave').appendChild(b); return b; });
 function progress() {
+  listening.sample(current,audio);
   const dur = Number.isFinite(audio.duration)?audio.duration:0;
   const at = audio.currentTime || 0, pct = dur ? at/dur : 0;
   text('elapsed',clock(at)); text('duration',clock(dur));
   $('seek').setAttribute('aria-valuenow',Math.floor(at));
   $('seek').setAttribute('aria-valuemax',Math.floor(dur));
   bars.forEach((bar,i)=>bar.classList.toggle('lit',i<=pct*bars.length));
-  $('arm').style.transform = 'rotate('+(pct*19)+'deg)';
+  const arm=$('arm');
+  if (arm) arm.style.transform = 'rotate('+(pct*19)+'deg)';
   follow();
 }
 function playState() {
+  listening.sample(current,audio);
   const on = !audio.paused || audio.waiting;
   screen.classList.toggle('playing',!audio.paused);
+  styles.update({cover:art(current.id),playing:!audio.paused});
   $('play').innerHTML = icon(on?'pause':'play');
   $('play').setAttribute('aria-label',audio.waiting?'Cancelar carga':on?'Pausar':'Reproducir');
 }
-function select(t,start) {
+function select(t,start,natural=false) {
+  listening.finish(current,audio,!!start && !natural && current.id!==t.id);
+  finishMove(true);
+  cancelDrag();
+  if (start && manualIds && !manualIds.includes(t.id)) {
+    const after=manualIds.indexOf(current.id);
+    manualIds.splice(after<0 ? manualIds.length : after+1,0,t.id);
+    save('queue',manualIds);
+  }
+  if (start) {
+    resumeId='';
+    if (manualIds) save('queueCurrent',t.id);
+  }
   current=t;
   audio.select(t.id,!!demo(t.id));
   metadata(); renderList(); loadLyrics();
   if (start) play();
 }
-function step(delta) {
+function step(delta,natural=false) {
   const list = queue.length ? queue : songs;
   const index = list.indexOf(current);
   if (shuffle && delta>0 && list.length>1) delta=1+Math.floor(Math.random()*(list.length-1));
   const i = index<0 ? 0 : (index+delta+list.length)%list.length;
-  page = Math.floor(i/pageSize());
-  select(list[i],true);
+  const row=visible.indexOf(list[i]);
+  if (row>=0) page = Math.floor(row/pageSize());
+  select(list[i],true,natural);
 }
 $('play').onclick = () => audio.paused && !audio.waiting ? play() : pause();
 $('next').onclick = () => step(1);
@@ -323,8 +800,9 @@ $('seek').onclick = e => {
   seek((e.clientX-rect.left)/rect.width*audio.duration);
 };
 document.addEventListener('visibilitychange',() => {
-  if (document.hidden) pause(); else refresh();
+  if (document.hidden) { pause(); listening.flush(); } else refresh();
 });
+window.addEventListener('pagehide',()=>{listening.sample(current,audio); listening.flush();});
 // La letra usa el mismo espacio que el vinilo. Los ajustes solo aparecen bajo demanda.
 function isTimed() { return !!(sheet && sheet.lines.length && sheet.lines[0].ms>=0); }
 // LRCLIB es opcional. Solo sale el título y el artista al pulsar Cambiar.
@@ -533,13 +1011,15 @@ function adjust(delta) {
   });
 }
 function lyrics(on) {
-  if (on && !$('settings').hidden) settings(false);
+  finishMove(true);
+  cancelDrag();
+  if (on && panel==='settings') showPanel('library');
   reading=on; editing=false;
   $('home').hidden=$('normalNav').hidden=on;
   $('lyricView').hidden=$('readingNav').hidden=!on;
   pressed('showLyrics',on);
   $('showLyrics').setAttribute('aria-label',on?'Ocultar letra':'Mostrar letra');
-  if (on) drawLyrics(); else { clearTimeout(resume); options(false); }
+  if (on) { drawLyrics(); refresh(); } else { clearTimeout(resume); options(false); }
   focus('showLyrics');
 }
 $('tools').onclick=() => options(!editing);
@@ -562,9 +1042,21 @@ function move(key) {
   const filters=['all','favorites','sort','find'];
   const idx=footer.indexOf(id);
   const topRow=() => {
+    if (panel==='queueView') return revealQueue(queue.indexOf(current));
+    if (panel==='styleView') return $('styleOptions').firstElementChild.focus();
+    if (panel==='settings') return focus(account?'connect':'address');
+    if (panel==='statsView') return focus('statsScope');
     const row=list.querySelector('.selected') || list.firstChild || $('all');
     row.focus();
   };
+  if (drag) return;
+  if (moving) {
+    if (dy) {
+      const i=queue.findIndex(t=>t.id===moving.id);
+      moveInQueue(i,i+dy);
+    }
+    return;
+  }
   if (idx>=0) {
     if (id==='seek' && dx && active.classList.contains('scrubbing')) return seek(audio.currentTime+dx*10);
     if (dx) focus(footer[clamp(idx+dx,0,footer.length-1)]);
@@ -574,7 +1066,8 @@ function move(key) {
         else if (editing && isTimed()) focus('offset');
         else if (id==='showLyrics') focus(!$('tools').hidden?'tools':'closeLyrics');
         else focus('verses');
-      } else if (idx<2) focus('favorite');
+      } else if (panel==='statsView') focus('statsScope');
+      else if (idx<2) focus('favorite');
       else if (!$('settings').hidden) focus(account && idx>3?'forget':'connect');
       else topRow();
     }
@@ -606,12 +1099,47 @@ function move(key) {
     return;
   }
   const settingsOpen=!$('settings').hidden;
-  if (id==='libraryTab'||id==='connectView') {
-    if (dx) focus(dx>0?'connectView':'libraryTab');
-    else if (dy>0) focus(settingsOpen?'address':id==='libraryTab'?'all':'find');
+  if (tabs.includes(id)) {
+    if (dx) focus(tabs[clamp(tabs.indexOf(id)+dx,0,tabs.length-1)]);
+    else if (dy>0) {
+      if (panel==='library') focus(id==='libraryTab'?'all':'find');
+      else topRow();
+    }
   } else if (id==='favorite') {
     if (dy) focus(dy<0?'libraryTab':'repeat');
     else if (dx>0) { if (settingsOpen) focus('connect'); else topRow(); }
+  } else if (panel==='statsView') {
+    if (dx) listening.cycle(dx);
+    else focus(dy<0?'statsTab':'play');
+  } else if (panel==='styleView') {
+    const controls=[$('styleReset'),...Array.from($('styleOptions').children).filter(b=>!b.disabled)];
+    const i=controls.indexOf(active);
+    if (dx && active.dataset.style) changeStyle(active,dx);
+    else if (dy) {
+      if (i+dy<0) focus('styleTab');
+      else if (i+dy>=controls.length) focus('showLyrics');
+      else pick(controls,i+dy);
+    }
+  } else if (panel==='queueView') {
+    const row=active.closest('.qRow');
+    if (id==='queueReset') {
+      if (dy<0) focus('queueTab');
+      else if (dy>0) queueFocus(queueStart);
+    } else if (row) {
+      const i=queue.findIndex(t=>t.id===row.dataset.track);
+      const column=Array.from(row.children).indexOf(active);
+      if (dx) {
+        if (!column && dx<0) focus('favorite');
+        else pick(row.children,column+dx);
+      } else if (i+dy<0) focus('queueReset');
+      else if (i+dy>=queue.length) focus($('qBefore').hidden?'showLyrics':'qBefore');
+      else if (queuePage(i+dy)!==queueStart) renderQueue(i+dy,column);
+      else queueFocus(i+dy,column);
+    } else if (id==='qBefore'||id==='qAfter') {
+      if (dx) pick([$('qBefore'),$('qAfter')],dx>0?1:0);
+      else if (dy<0) queueFocus(Math.min(queueStart+queueWindow,queue.length)-1);
+      else focus('showLyrics');
+    } else topRow();
   } else if (settingsOpen) {
     if (id==='connect'||id==='forget') {
       if (dy) focus(dy<0?'code':'showLyrics');
@@ -643,7 +1171,12 @@ function back(fromRemote) {
   else if (!$('versions').hidden) { endLookup(); options(true); focus('changeLyric'); }
   else if (editing) { options(false); focus('tools'); }
   else if (reading) lyrics(false);
-  else if (!$('settings').hidden) { settings(false); focus('connectView'); }
+  else if (moving) finishMove(true);
+  else if (drag) cancelDrag();
+  else if (panel!=='library') {
+    const button=tabs.find(id=>panels[id]===panel);
+    showPanel('library'); focus(button);
+  }
   else if (!$('query').hidden) search(false);
   else if (window.webOS && typeof window.webOS.platformBack==='function') window.webOS.platformBack();
   else if (fromRemote) {
@@ -659,7 +1192,8 @@ document.addEventListener('keydown',e => {
   else if (key>=37 && key<=40) move(key);
   else if (key===13) {
     if (!e.repeat) {
-      if (el.id==='verses') jump(cursor<0?line:cursor);
+      if (moving) finishMove(false);
+      else if (el.id==='verses') jump(cursor<0?line:cursor);
       else if (el.id==='query') { if ($('tracks').firstChild) $('tracks').firstChild.focus(); else focus('find'); }
       else if (el.id==='address') focus('code');
       else if (el.id==='code') focus('connect');
@@ -675,12 +1209,23 @@ document.addEventListener('keydown',e => {
   else return;
   e.preventDefault();
 });
+const restoredQueue=read('queue',null);
+if (Array.isArray(restoredQueue)) {
+  const ids=Array.from(new Set(restoredQueue.filter(id=>typeof id==='string' && /^[a-z0-9_-]+$/i.test(id))));
+  if (ids.length) {
+    manualIds=ids;
+    const last=read('queueCurrent','');
+    resumeId=ids.includes(last)?last:ids[0];
+    if (byId(resumeId)) { current=byId(resumeId); resumeId=''; }
+  }
+}
 pressed('shuffle',false); pressed('repeat',false);
 select(current,false);
 focus('play');
 const saved=read('pc',null);
 if (saved && typeof saved.host==='string' && endpoint(saved.host)===saved.host && /^[0-9a-f]{12}$/.test(saved.code)) {
   account=saved;
+  listening.linked(saved);
   $('address').value=saved.host; $('code').value=saved.code;
   pair();
 }

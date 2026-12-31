@@ -40,6 +40,10 @@ Install-SurcoZip 'jdk17.0.21_1\bin\javac.exe' 'jdk.zip' '2C8F079D861A42574718085
 Install-SurcoZip 'android-35\android.jar' 'platform-35_r02.zip' '0988CACAD01B38A18A47BAC14A0695F246BC76C1B06C0EEB8EB0DC825AB0C8E0'
 Install-SurcoZip 'android-15\aapt2.exe' 'build-tools_r35_windows.zip' '5753C679A1B90BCF6FBC9945A2CE39DFB9E74F1DF0831A1E1866AE5B594326F0'
 Install-SurcoZip 'android-ndk-r27c\toolchains\llvm\prebuilt\windows-x86_64\bin\clang.exe' 'android-ndk-r27c-windows.zip' '27E49F11E0CEE5800983D8AF8F4ACD5BF09987AA6F790D4439DDA9F3643D2494'
+$zxing = 'zxing-3.5.3.jar'
+if ($Comprobar -and !(Test-Path -LiteralPath "$tools\$zxing")) { throw "Falta $zxing." }
+$null = Get-SurcoPackage $zxing 'https://repo.maven.apache.org/maven2/com/google/zxing/core/3.5.3/core-3.5.3.jar' '8D8064C1636FDAEF7189DD9055C7D59950A8940A12F2293956446EC3C109FD82'
+Write-Host "OK  $zxing"
 
 $hostToolchain = 'stable-x86_64-pc-windows-gnu'
 $targets = @('aarch64-linux-android', 'armv7-linux-androideabi', 'x86_64-linux-android')

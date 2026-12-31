@@ -22,8 +22,15 @@ let browser;
    if(!fs.existsSync(file))return r.abort();
    return r.fulfill({path:file});
  });
- await page.exposeFunction('testSend',text=>{
+ let savedViewport,dragCount=0;
+ await page.exposeFunction('testSend',async text=>{
   let cmd=JSON.parse(text);
+  if(cmd.op==='floating'){
+    if(cmd.value)savedViewport=page.viewportSize();
+    await page.setViewportSize(cmd.value?{width:378,height:146}:savedViewport);
+    return page.evaluate(value=>window.onSurco({type:'floating',value,top:value}),cmd.value);
+  }
+  if(cmd.op==='float_drag'){dragCount++;return}
   if(cmd.op==='fullscreen'){
     assert.equal(typeof cmd.value,'boolean');
     return page.evaluate(value=>window.onSurco({type:'fullscreen',value}),cmd.value);
@@ -60,8 +67,65 @@ let browser;
     }
     return page.evaluate(event=>window.onSurco(event),response);
   }
+  if(cmd.op==='stats'){
+    const devices=[{id:'pc',label:'Windows',ms:19800000,plays:94,skips:6,local:true},
+      {id:'android',label:'Android',ms:11100000,plays:45,skips:4},{id:'tv',label:'LG webOS',ms:7200000,plays:30,skips:3}];
+    const selected=devices.find(d=>d.id===cmd.deviceId);
+    const response={type:'stats',req:cmd.req,totalMs:selected?.ms??38100000,plays:selected?.plays??169,skips:selected?.skips??13,devices,
+      tracks:[{id:'demo1',title:'Marea baja',artist:'Isla Norte',plays:74,skips:3},{id:'demo2',title:'Órbita',artist:'Vega Solar',plays:56,skips:7},
+        {id:'demo3',title:'Luz de paso',artist:'Costa Azul',plays:39,skips:3}],
+      artists:[{name:'Isla Norte',ms:15700000},{name:'Vega Solar',ms:13100000},{name:'Costa Azul',ms:9300000}],
+      genres:[{name:'Electrónica',ms:22400000},{name:'Ambient',ms:15700000}],
+      hours:[1,0,0,0,0,0,2,11,19,23,15,13,9,3,2,2,4,8,17,22,24,26,17,7].map(n=>n*30000),
+      months:[{month:'2026-11',artist:'Vega Solar',genre:'Electrónica',ms:16300000},{month:'2026-12',artist:'Isla Norte',genre:'Ambient',ms:21800000}]};
+    response.skipped= [response.tracks[1],response.tracks[0]];
+    if(selected){
+      response.tracks[0].title='<img src=x onerror="alert(1)">';
+      response.artists[0].name='X'.repeat(280);
+      response.genres=[];response.skipped=[];
+    }
+    return page.evaluate(event=>window.onSurco(event),response);
+  }
+  if(cmd.op==='pairQR'){
+    // Matriz de una clave ficticia y una dirección privada de ejemplo.
+    const matrix=
+      ["111111100101100001010111001111111",
+      "100000100101101100000110001000001",
+      "101110101100011100101111001011101",
+      "101110101101100010000001101011101",
+      "101110101111111101000100101011101",
+      "100000101001111010000010101000001",
+      "111111101010101010101010101111111",
+      "000000001011000100000100000000000",
+      "101111100001110111111000001111100",
+      "001110010100011000011111101101111",
+      "110001101001100101001010110011100",
+      "111110000011000010110101100011101",
+      "110100100111100110001010000011000",
+      "010000010111100100000001011000111",
+      "111111101111110010100110111110010",
+      "110011010101110110000111011100111",
+      "100111100011111011101001010110000",
+      "010100001110100000011011011100111",
+      "101010101110001110101000011110000",
+      "011111010010010100111110110111101",
+      "101000110100011100111011100010011",
+      "111110000010010101000101010001111",
+      "100101100011011010101100000010010",
+      "100100001110111100001111100011100",
+      "101111111101011011110000111111001",
+      "000000001010001001011100100010101",
+      "111111100001010100100111101011000",
+      "100000101101001011000111100011110",
+      "101110101001101000111010111110000",
+      "101110101110001100110111110010101",
+      "101110101100011011101010101100100",
+      "100000100000010110100101100011100",
+      "111111101110111101110010100010010"];
+    return page.evaluate(event=>window.onSurco(event),{type:'pairQR',req:cmd.req,matrix});
+  }
   if(cmd.op==='syncSet'||cmd.op==='syncNow'){
-    return page.evaluate(event=>window.onSurco(event),{type:'sync',enabled:cmd.enabled!==false,address:'http://192.168.1.25:8787',code:'abcdef123456',status:'ok',message:'PC sincronizada con el servidor'});
+    return page.evaluate(event=>window.onSurco(event),{type:'sync',enabled:cmd.enabled!==false,address:'http://192.168.1.22:8787',code:'012345abcdef',status:'ok',message:'PC sincronizada con el servidor'});
   }
   if(!['theme','volume','syncStatus'].includes(cmd.op))child.stdin.write(text+'\n');
  });
@@ -77,7 +141,7 @@ let browser;
    const mini=document.querySelector('#mini'),bar=mini.getBoundingClientRect();
    const buttons=['[data-act=prev]','[data-act=toggle]:not(#deck)','[data-act=next]','#cycle','#shuffle','#lyricToggle'];
    if(!buttons.every(q=>document.querySelectorAll(q).length===1&&mini.querySelector(q)))return false;
-   const controls=[...mini.querySelectorAll('button,input')].map(b=>b.getBoundingClientRect()).sort((a,b)=>a.left-b.left);
+   const controls=[...mini.querySelectorAll('button,input')].filter(b=>b.offsetWidth).map(b=>b.getBoundingClientRect()).sort((a,b)=>a.left-b.left);
    return controls.every((r,i)=>r.width>0&&r.height>0&&r.top>=bar.top&&r.bottom<=bar.bottom&&
      r.left>=0&&r.right<=innerWidth&&(!i||controls[i-1].right<=r.left+1));
  }),'Controles únicos y visibles en la barra inferior a '+page.viewportSize().width+' px');
@@ -93,6 +157,137 @@ let browser;
  };
  await transport();
  await snap('Inicio');
+ await click('nav [data-go=listening]');
+ await page.waitForSelector('#listenReport');
+ assert.equal(await page.locator('#listenTotal').getAttribute('title'),'635 min');
+ assert.equal(await page.locator('#listenPeak').textContent(),'21:00 – 22:00');
+ assert.equal(await page.locator('#listenHours span').count(),24);
+ assert.equal(await page.locator('#listenDevices button').count(),3);
+ assert.equal(await page.locator('#listenTracks button').count(),3);
+ assert.equal(await page.locator('#listenSkipped .listenTrack').first().getAttribute('data-id'),'demo2');
+ assert.equal(await page.locator('#listenMonths .listenEntry').count(),2);
+ assert.equal(await page.locator('#listenGenres .listenEntry').count(),2);
+ await page.mouse.move(2,2);await snap('Estadisticas');
+ await page.locator('#listening').evaluate(e=>e.scrollTop=e.scrollHeight);await snap('Estadisticas-Historial');
+ await click('#listenDevices [data-scope=android]');
+ await page.waitForSelector('#listenTotal[title="185 min"]');
+ assert.equal(await page.locator('#listenScope').inputValue(),'android');
+ assert.equal(await page.locator('#listenTracks img').count(),3);
+ assert.equal(await page.locator('#listenSkipped .listenEmpty').count(),1);
+ await page.setViewportSize({width:730,height:530});
+ assert(await page.evaluate(()=>['#listening','#listenReport','.listenGrid','header'].every(q=>{
+   const e=document.querySelector(q);return e.scrollWidth<=e.clientWidth+1;
+ })));
+ await page.selectOption('#listenScope','');
+ await page.waitForSelector('#listenTotal[title="635 min"]');await snap('Estadisticas-Compacto');
+ await click('#listening [data-act=closePanel]');
+ await page.setViewportSize({width:1140,height:800});
+ const gesture=async(sel,dx,dy,hold=0)=>{
+   const box=await page.locator(sel).boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+   await page.mouse.move(x,y);
+   await page.mouse.down();
+   if(hold)await page.waitForTimeout(hold);
+   await page.mouse.move(x+dx,y+dy,{steps:10});
+   await page.mouse.up();
+ };
+ await gesture('#deck',-116,1);
+ await page.waitForFunction(()=>state.current==='demo2'&&state.playing);
+ await page.evaluate(()=>send('seek',{position:16500}));
+ await page.waitForFunction(()=>state.position===16500);
+ await gesture('#deck',130,1);
+ await page.waitForFunction(()=>state.current==='demo1'&&state.playing);
+ await click('.play');await page.waitForFunction(()=>!state.playing);
+ await gesture('#deck',0,0,660);
+ await page.waitForSelector('#styleDialog');
+ const chooseStyle=(key,value)=>click('#styleDialog [data-choice="'+key+'"][data-value="'+value+'"]');
+ for(const [key,list] of [['base',['classic','modern','minimal','metal','wood']],['vinyl',['black','white','clear','rainbow','art','red']]]){
+   for(const value of list){
+     await chooseStyle(key,value);
+     assert.equal(await page.locator('#deck').getAttribute('data-'+key),value);
+     assert.equal(await page.locator('#styleMock').getAttribute('data-'+key),value);
+   }
+ }
+ await click('#styleLabel');
+ await click('#styleDynamic');
+ await page.waitForSelector('#styleMock .recordCover');
+ await page.waitForFunction(()=>document.documentElement.style.getPropertyValue('--surco-ink'));
+ await snap('Personalizar');
+ await click('#styleAccept');
+ await snap('Vinilo-Madera');
+ const hue=()=>page.evaluate(()=>document.documentElement.style.getPropertyValue('--surco-ink'));
+ const startColor=await hue();
+ await click('#mini [data-act=next]');
+ await page.waitForFunction(c=>state.current==='demo2'&&document.documentElement.style.getPropertyValue('--surco-ink')!==c,startColor);
+ await click('#mini [data-act=prev]');
+ await page.waitForFunction(()=>state.current==='demo1');
+ await click('.play');await page.waitForFunction(()=>!state.playing);
+ await click('[data-go=settings]');
+ await click('#editStyle');
+ await click('#styleOLED');
+ assert.equal(await page.locator('#player').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(0, 0, 0)');
+ for(const [mode,selector] of [['cassette','.surcoTape'],['cd','.surcoCD'],['cover','.albumPhoto']]){
+   await chooseStyle('player',mode);
+   await page.waitForSelector('#styleMock '+selector);
+   assert(await page.locator('#deck '+selector).isVisible());
+ }
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('surco.appearance.v1'))),
+   {player:'cover',base:'wood',vinyl:'red',dynamic:true,label:true,oled:true});
+ await page.setViewportSize({width:730,height:530});
+ await chooseStyle('player','turntable');
+ await snap('Personalizar-Compacto');
+ await click('#styleReset');
+ await page.setViewportSize({width:1140,height:800});
+ await page.keyboard.press('Escape');await page.waitForSelector('#styleDialog',{state:'hidden'});
+ await click('[data-go=library]');
+ assert.equal(await page.evaluate(()=>state.playing),false);
+ await click('#queue');
+ await page.waitForSelector('#queueSongs .queueGrip');
+ const queueOrder=ids=>page.waitForFunction(ids=>state.queue.join()===ids.join(),ids);
+ const one='#queueSongs .queueGrip[data-id=demo1]',two='#queueSongs .choose[data-id=demo2]';
+ const rowHeight=(await page.locator('#queueSongs .row').first().boundingBox()).height;
+ await gesture(one,0,rowHeight*1.98);
+ await queueOrder(['demo2','demo3','demo1']);
+ await page.locator(one).focus();
+ await page.keyboard.press('ArrowUp');
+ await queueOrder(['demo2','demo1','demo3']);
+ await click(one);await click('#sheet [data-act=queueUp]');
+ await queueOrder(['demo1','demo2','demo3']);
+ await page.mouse.move(1,1);await snap('Cola');
+ await gesture(two,-140,0);
+ await queueOrder(['demo1','demo3']);
+ await gesture('#queueSongs .choose[data-id=demo1]',140,0);
+ assert(await page.evaluate(()=>state.queue.join()==='demo1,demo3'&&state.tracks.length===3&&
+   state.current==='demo1'&&!state.playing),'Editar la cola conserva el audio y los archivos');
+ await click('#queueList [data-act=closePanel]');
+ await click('#songs .choose[data-id=demo1]');
+ await queueOrder(['demo1','demo2','demo3']);
+ await click('.play');await page.waitForFunction(()=>!state.playing);
+ await page.evaluate(()=>document.querySelector('#toast').hidden=true);
+ await click('#miniToggle');
+ await page.waitForSelector('body.floating #floatSeek');
+ assert(await page.evaluate(()=>document.body.dataset.pinned==='true'&&!document.querySelector('main').offsetHeight&&
+   ['.current','#floatLike','#floatExpand','#floatClose','#floatSeek','.transport .play'].every(s=>{
+     const r=document.querySelector('#mini '+s).getBoundingClientRect();
+     return r.width&&r.height&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;
+   })),'Controles visibles en la ventana flotante');
+ await gesture('#mini .current',20,2);
+ assert.equal(dragCount,1);
+ await click('#floatLike');await page.waitForSelector('#floatLike[aria-pressed=true]');
+ await click('#floatLike');await page.waitForSelector('#floatLike[aria-pressed=false]');
+ await click('#mini [data-act=next]');await page.waitForFunction(()=>state.current==='demo2'&&state.playing);
+ await click('#mini [data-act=prev]');await page.waitForFunction(()=>state.current==='demo1'&&state.playing);
+ await click('#mini .play');await page.waitForFunction(()=>!state.playing);
+ await click('#mini .play');await page.waitForFunction(()=>state.playing);
+ await click('#floatSeek');
+ await page.waitForFunction(()=>state.position>30000);
+ await page.mouse.move(0,0);await snap('Flotante');
+ await click('#floatExpand');await page.waitForSelector('body:not(.floating) #deck');
+ assert(await page.evaluate(()=>state.position>30000&&state.playing&&document.body.dataset.pinned==='false'));
+ await page.keyboard.press('Control+Shift+m');await page.waitForSelector('body.floating');
+ await page.keyboard.press('Escape');await page.waitForSelector('body:not(.floating) #deck');
+ await click('#mini .play');await page.waitForFunction(()=>!state.playing);
+ await page.evaluate(()=>send('seek',{position:0}));await page.waitForFunction(()=>state.position===0);
+ await transport();
  const initialRepeat=await page.evaluate(()=>state.repeat);
  for(let i=1;i<=3;i++){
    await click('#mini #cycle');
@@ -335,7 +530,16 @@ let browser;
  assert(await page.locator('html').evaluate(x=>x.classList.contains('dark')));
  await click('[data-theme=dark]');await click('#linkToggle');
  await page.waitForSelector('#pair');await snap('Vincular');
- await click('[data-act=revealCode]');assert.equal(await page.locator('#syncCode').textContent(),'abcdef123456');
+ await click('[data-act=revealCode]');assert.equal(await page.locator('#syncCode').textContent(),'012345abcdef');
+ await click('#pairShow');await page.waitForSelector('#pairCanvas');
+ assert.equal(await page.locator('#syncCode').textContent(),'••••••••••••');
+ await snap('Vincular-QR');
+ await page.locator('#pairCanvas').screenshot({path:'pc/target/Pair-Test.png'});
+ await page.keyboard.press('Escape');
+ assert.equal(await page.locator('#pairCanvas').evaluate(c=>c.width),0);
+ await click('#pairShow');await page.waitForSelector('#pairCanvas');
+ await click('#pairClose');
+ assert(await page.locator('#pairDialog').isHidden());
  await click('#syncNow');await click('#linkToggle');
  await page.waitForSelector('#sharing',{state:'hidden'});
  await page.keyboard.press('Control+f');
@@ -391,5 +595,5 @@ let browser;
  await panel(false);
  await page.keyboard.press('Control+f');await panel(true);
  assert.deepEqual(errors,[]);
- console.log('OK · Lectura limpia, ajustes de letra, controles inferiores, letra transparente, cambio rápido, biblioteca plegable, pantalla completa, letra sincronizada, crossfade, selección, ajustes, caché, temas, errores, respuestas tardías, estados, búsqueda, favoritos, cola, eliminación, atajos, volumen, listas, recuperación y orden');
+ console.log('OK · Estadísticas, código QR, gestos, cola editable, minirreproductor flotante, lectura limpia, ajustes de letra, controles inferiores, letra transparente, cambio rápido, biblioteca plegable, pantalla completa, letra sincronizada, crossfade, selección, ajustes, caché, temas, errores, respuestas tardías, estados, búsqueda, favoritos, eliminación, atajos, volumen, listas, recuperación y orden');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{child.stdin.end();await browser?.close()})

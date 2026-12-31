@@ -33,6 +33,59 @@ fn cmd(lib: &mut Library, op: &str) -> Value {
 }
 
 #[test]
+fn queue_edits_preserve_library_and_transport() {
+    let f = Fixture::new();
+    let mut lib = f.open();
+    lib.send(r#"{"op":"session","ids":["demo1","demo2","demo3","demo2"]}"#);
+    lib.send(r#"{"op":"tick","position":20400}"#);
+    let before = lib.send(r#"{"op":"crossfade","seconds":5}"#);
+    assert_eq!(before["queue"], json!(["demo1", "demo2", "demo3"]));
+    let moved = lib.send(r#"{"op":"queue_move","id":"demo3","to":1}"#);
+    assert_eq!(moved["action"], "none");
+    assert_eq!(moved["transition"]["id"], "demo3");
+    assert_eq!(moved["position"], 20400);
+    assert_eq!(moved["playing"], true);
+    let edited = lib.send(r#"{"op":"queue_move","id":"demo3","to":2}"#);
+    assert_eq!(edited["queue"], before["queue"]);
+    let stale = json!({"op":"crossfade_advance","from":"demo1","id":"demo2",
+        "guard":before["transition"]["guard"],"position":20});
+    assert_eq!(lib.send(&stale.to_string())["type"], "unchanged");
+    let shortened = lib.send(r#"{"op":"queue_remove","id":"demo2"}"#);
+    assert_eq!(shortened["queue"], json!(["demo1", "demo3"]));
+    assert_eq!(shortened["transition"]["id"], "demo3");
+    assert_eq!(shortened["tracks"], before["tracks"]);
+    assert_eq!(shortened["order"], before["order"]);
+    let mut restored = f.open();
+    let state = cmd(&mut restored, "init");
+    assert_eq!(state["queue"], shortened["queue"]);
+    assert_eq!(state["position"], 20400);
+    assert_eq!(cmd(&mut restored, "next")["current"], "demo3");
+    let moved = restored.send(r#"{"op":"queue_move","id":"demo3","to":0}"#);
+    assert_eq!(moved["current"], "demo3");
+    assert_eq!(moved["queue"], json!(["demo3", "demo1"]));
+    assert_eq!(cmd(&mut restored, "next")["current"], "demo1");
+}
+
+#[test]
+fn invalid_queue_edits_leave_current_and_queue_intact() {
+    let f = Fixture::new();
+    let mut lib = f.open();
+    let before = cmd(&mut lib, "init");
+    for request in [
+        json!({"op":"queue_remove","id":"demo1"}),
+        json!({"op":"queue_remove","id":"unknown"}),
+        json!({"op":"queue_move","id":"demo2","to":-1}),
+        json!({"op":"queue_move","id":"demo2","to":3}),
+        json!({"op":"queue_move","id":"demo2"}),
+    ] {
+        assert_eq!(lib.send(&request.to_string())["type"], "error");
+    }
+    let after = cmd(&mut lib, "init");
+    assert_eq!(before["queue"], after["queue"]);
+    assert_eq!(before["current"], after["current"]);
+}
+
+#[test]
 fn opus_metadata_and_pcm() {
     let f = Fixture::new();
     let mut l = f.open();

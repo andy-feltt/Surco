@@ -12,7 +12,7 @@ La conexión HTTP local transmite el código y los archivos sin cifrar. Úsala s
 
 ## Escuchar en un televisor LG con webOS
 
-Actualiza tanto el servidor como la aplicación de LG a la versión **1.6.1** o posterior. Cierra el servidor anterior antes de abrir la versión nueva. Conecta la TV a la misma red privada e introduce en Surco para webOS la dirección de la PC y la clave de conexión. Mantén encendidos la PC y el servidor mientras escuchas tu biblioteca. Para que una canción aparezca en el televisor, primero deja que termine de sincronizarse desde Windows o Android.
+Actualiza tanto el servidor como la aplicación de LG a la versión **1.7.0** o posterior para que el televisor reciba las carátulas integradas en tus pistas. Cierra el servidor anterior antes de abrir la versión nueva. Conecta la TV a la misma red privada e introduce en Surco para webOS la dirección de la PC y la clave de conexión. Mantén encendidos la PC y el servidor mientras escuchas tu biblioteca. Para que una canción aparezca en el televisor, primero deja que termine de sincronizarse desde Windows o Android.
 
 El servidor usa FFmpeg con **libmp3lame** para preparar cada pista en memoria como MP3 estéreo a 192 kb/s. El archivo Opus original se conserva. Una vez preparada la pista, la TV abre una dirección HTTP temporal y solicita los fragmentos que necesita. Puede avanzar o retroceder sin volver a convertir la canción. Se admiten dos conversiones simultáneas, con un máximo de 90 segundos de procesamiento y 64 MiB por MP3 (unos 46 minutos de música).
 
@@ -77,19 +77,28 @@ En Windows x64, ejecuta `.\compilar.ps1` desde esta carpeta con Rust estable, Py
 - `cargo test --release -- --include-ignored --nocapture` incluye la conversión con FFmpeg y consultas de metadatos públicos en Spotify y YouTube.
 - `python verificar.py` inicia un servidor temporal solo en la interfaz de bucle local. Prueba autenticación, validación y sincronización entre dos clientes con el audio de `../demo`. Añade `--live` para probar una descarga temporal autorizada de [Discovery de Scott Buckley](https://www.youtube.com/watch?v=V1S1IfoX8Yg), publicada bajo CC BY, además del formato, la portada y la caché. El script cierra el servidor y elimina los archivos de prueba al terminar.
 
+## Descubrimiento y estadísticas en 1.8.0
+
+En una red privada, el servidor contesta a las búsquedas de Android en UDP 38787. El teléfono envía un valor aleatorio y verifica la respuesta con la clave que ya guarda. La consulta HTTP utiliza el mismo formato. Si Windows obtiene otra IP, la aplicación actualiza la dirección. El servidor independiente también sigue los cambios si arranca en la red privada y no defines SURCO_IP. Las instancias limitadas al equipo local no abren el puerto de búsqueda.
+
+Cada equipo envía su propio resumen acumulado al sincronizar la biblioteca. El servidor conserva la última versión recibida de cada uno en estadisticas.json y devuelve los demás resúmenes. Admite hasta 24 equipos, 24 meses con actividad por instalación y 4 MiB en total. Para las letras de pistas con distintos identificadores, el servidor coteja los audios de igual tamaño mediante SHA-256 y propaga la edición más reciente entre copias idénticas.
+
 ## Interfaz local
 
 Usa la cabecera `X-Surco-Key` con el código de la consola para las operaciones de la API. Las solicitudes de reproducción a `/tv/stream/` usan un permiso temporal en su lugar. Las consultas previas CORS con `OPTIONS` se autorizan para los orígenes locales de la app de TV y las rutas de estado, catálogo, letras y audio para TV. Las respuestas de error de la API incluyen el campo JSON `error`.
 
 | Método | Ruta | Respuesta |
 | --- | --- | --- |
-| GET | `/health` | `{"ok":true,"name":"Surco","sync":1,"lyrics":1,"tv":1,"tvStream":1}` |
+| GET | `/health` | Estado, dirección, identidad y capacidades de sincronización, letras, TV, carátulas y estadísticas |
+| GET | `/discover` | Identidad pública de la PC en la red local, sin clave. El parámetro opcional `nonce` acepta 32 dígitos hexadecimales en minúscula para solicitar una prueba de identidad |
+| POST | `/sync/stats` | Recibe un resumen por dispositivo y devuelve los demás en `devices`. Requiere clave |
 | POST | `/jobs` | Envía `{"url":"https://…"}` y recibe `{"id":"…"}` |
 | GET | `/jobs/{id}` | `status`, `message`, `total` e `items` con título, artista, ID, estado y mensaje |
 | GET | `/audio/{id_de_pista}` | Archivo completo Ogg Opus una vez que la pista indique `ready` |
 | POST | `/sync` | Envía `{"tracks":{"id":{"favorite":true,"version":1,"name":"Canción","artist":"Artista"}}}` y recibe `{"tracks":{…},"upload":[…],"lyrics":{"id":{"version":123,"revision":1}}}` |
 | POST | `/tv/play/{id}` | Prepara un MP3 y devuelve `{"path":"/tv/stream/….mp3"}` |
 | GET, HEAD | `/tv/stream/{permiso}.mp3` | MP3 completo (200), intervalo de bytes (206) o intervalo inválido (416) |
+| GET | `/tv/cover/{id}` | Carátula JPEG o PNG integrada en la pista. Requiere la clave de conexión y devuelve 404 si falta. |
 | GET | `/tv/audio/{id}` | MP3 completo con tipo `audio/mpeg` para la aplicación 1.6.0 |
 | PUT | `/sync/audio/{id}` | Envía Ogg Opus binario. Devuelve `{"ok":true,"stored":true}`, con `stored:false` si ya existía |
 | GET | `/sync/audio/{id}` | Audio binario con `Content-Length` |

@@ -1,0 +1,110 @@
+/* El mismo tocadiscos conserva el brazo, las marcas y el eje originales. */
+.surcoDeck,.styleMock{position:relative;isolation:isolate}
+.surcoDeck>*,.styleMock>*{pointer-events:none}
+.surcoDeck svg,.styleMock svg{user-select:none}
+.surcoTable{display:block;width:100%;height:auto}
+.surcoTable .recordArt,.surcoTable .recordCover,.surcoTable .underSpokes,.surcoTable .brushed,.surcoTable .plinthMark,.surcoTable .shine,.surcoAlternatives,.surcoAlternatives>*{display:none}
+[data-vinyl=art] .recordArt,.record-label .recordCover,[data-base=metal] .brushed,[data-vinyl=clear] .underSpokes{display:block}
+[data-base=modern] .hardware,[data-base=minimal] .hardware,[data-base=minimal] .surcoTable>rect[filter]{display:none}
+[data-base=modern] .plinthMark,[data-base=minimal] .plinthMark{display:block;color:#e2dacc}
+[data-base=minimal] .plinthMark{color:#262627}
+[data-base=modern] .surcoTable>rect:first-of-type{fill:#0c0d10}
+[data-base=minimal] .surcoTable>rect:first-of-type{fill:#d6d3c9}
+[data-base=wood] .surcoTable>rect:first-of-type{fill:#402412}
+[data-base=wood] .hardware{opacity:.8}
+[data-base=wood] .surcoTable>circle:first-of-type{fill:#b8a88a;stroke:#7d5e36}
+[data-base=metal] .surcoTable>circle:first-of-type{fill:#4b5662;stroke:#eee}
+[data-base=metal] .brushed{opacity:.65}
+[data-base=modern] .surcoTable>circle:first-of-type{fill:#1e2127;stroke:#75787a}
+[data-base=minimal] .surcoTable>circle:first-of-type{fill:#151619;stroke:#cac9c7}
+[data-vinyl=clear] .underplate{fill:#89999b}
+[data-vinyl=clear] .pressed-record{opacity:.54;stroke:#e4f9fe}
+[data-vinyl=clear] .recordGrooves circle,[data-vinyl=white] .recordGrooves circle{stroke:#42494b;opacity:.24}
+[data-vinyl=red] .pressed-record{stroke:#650414}
+[data-vinyl=white] .pressed-record{stroke:#cbc9c1}
+[data-vinyl=red] .recordGrooves circle,[data-vinyl=rainbow] .recordGrooves circle{stroke:#311929;opacity:.28}
+[data-vinyl=rainbow] .pressed-record{stroke:#5e324c}
+[data-vinyl]:not([data-vinyl=black]) .shine{display:block}
+[data-vinyl=art] .recordGrooves{opacity:.68}
+[data-vinyl=art] .shine{opacity:.36}
+#deck.surcoDeck:not([data-player=turntable]),.styleMock:not([data-player=turntable]){box-shadow:none;border:none;background:none}
+.surcoDeck:not([data-player=turntable]) .surcoTable,.styleMock:not([data-player=turntable]) .surcoTable{visibility:hidden;opacity:0}
+[data-player]:not([data-player=turntable])>.surcoAlternatives{position:absolute;display:flex;top:0;left:0;width:100%;height:100%;align-items:center;justify-content:center}
+.surcoAlternatives svg{height:100%;width:100%;overflow:visible;filter:drop-shadow(0 13px 13px rgba(0,0,0,.28))}
+[data-player=cassette] .surcoTape,[data-player=cd] .surcoCD,[data-player=cover] .albumPhoto{display:block}
+.albumPhoto{width:auto;max-width:100%;height:98%;aspect-ratio:1;object-fit:cover;border-radius:3%;box-shadow:0 18px 30px -6px #0007}
+.surcoCD .art-photo{display:none}
+.record-label .surcoCD .art-photo{display:block}
+.surcoReel,.surcoSpinningCD,#preview-rotor{transform-origin:0 0;transform-box:view-box;animation:surco-spin 5s infinite linear paused}
+.surcoReel{animation-duration:3.5s;animation-direction:reverse}
+.is-spinning .surcoReel,.is-spinning .surcoSpinningCD,.is-spinning #preview-rotor{animation-play-state:running}
+@keyframes surco-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.surcoReel,.surcoSpinningCD,#preview-rotor{animation:none}}
+/* Acentos extraídos de la portada con luminosidad ajustada al tema. */
+.surco-dynamic #app #player,.surco-dynamic #screen,.surco-dynamic #styleDialog .styleShowcase{background:radial-gradient(ellipse at 32% 17%,var(--surco-wash),var(--paper,#191a1d) 92%)}
+.surco-dynamic #player #artist,.surco-dynamic .track.selected,.surco-dynamic .row.now:before,.surco-dynamic .navBtn[aria-current=true]{background:var(--surco-tint)}
+.surco-dynamic .track.selected b,.surco-dynamic .track.selected i,.surco-dynamic .brand,.surco-dynamic #buttons [aria-pressed=true],.surco-dynamic #showLyrics[aria-pressed=true],.surco-dynamic #ordinal,.surco-dynamic #elapsed,.surco-dynamic .row.now strong,.surco-dynamic #styleDialog [aria-pressed=true]{color:var(--surco-ink)}
+.surco-dynamic footer,.surco-dynamic #screen footer,.surco-dynamic header{background:linear-gradient(125deg,var(--surco-tint),transparent),var(--paper,#191a1d)}
+.surco-dynamic #progress,.surco-dynamic #bars span.elapsed,.surco-dynamic #wave .lit,.surco-dynamic .row.now:after,.surco-dynamic #buttons #play,.surco-dynamic footer [data-act=toggle]{background:var(--surco-ink);color:var(--paper,#171719)}
+.surco-dynamic #buttons #play{color:#171719}
+.surco-oled{--paper:#000;--ink:#f5f5f5;--surface:#141416;--line:#363637;--muted:#c1c2c7;--faint:#ffffff12;color-scheme:dark}
+html.surco-oled,html.surco-oled body,.surco-oled #screen,.surco-oled #app,.surco-oled #app #player,.surco-oled #right,.surco-oled #styleDialog,.surco-oled #styleDialog .styleShowcase,.surco-oled header,.surco-oled footer,.surco-oled #screen footer,.surco-oled #settings,.surco-oled #library,.surco-oled #downloads,.surco-oled #queueList{background:#000;box-shadow:none}
+.surco-oled #searchBox,.surco-oled #searchBox:focus-within,.surco-oled .field{background:#09090b}
+.surco-oled #deck{box-shadow:none}
+/* Windows: el diálogo muestra los cambios sin detener el reproductor. */
+#styleSettings #editStyle{width:100%;min-height:63px;gap:14px;justify-content:flex-start;text-align:left;font-size:13px;border-block:1px solid var(--line);margin-top:14px}
+#editStyle>span{min-width:0}
+#editStyle>i{margin-left:auto;font:30px Arial}
+#styleSummary{font-weight:400;margin-top:2px;color:var(--muted,#555);display:block;font-size:11px}
+#styleDialog{margin:auto;padding:0;width:min(815px,96vw);max-width:96vw;background:var(--paper);color:var(--ink);box-shadow:0 16px 65px #0006;border:1px solid var(--line);border-radius:20px;max-height:96vh;overflow:hidden;overscroll-behavior:contain}
+#styleDialog::backdrop{background:#06081080;backdrop-filter:blur(6px)}
+.styleWindow{display:grid;grid-template-columns:45% 55%;height:min(530px,94vh)}
+.styleShowcase{display:flex;align-items:center;justify-content:center;flex-direction:column;background:linear-gradient(140deg,#d6d6d6,#f3f2ee);padding:25px 30px;border-right:1px solid var(--line)}
+.dark .styleShowcase{background:radial-gradient(ellipse at 30% 20%,#33343c,#1b1c20)}
+.styleMock{width:100%;aspect-ratio:470/385;box-shadow:0 16px 25px -10px #0009;border-radius:6%}
+#styleCurrent{font:36px Pixel,Arial;margin-top:29px}
+.stylePanel{display:flex;flex-direction:column;overflow:auto;padding:20px 25px 17px;scrollbar-width:thin}
+.stylePanel>*{flex-shrink:0}
+.styleTop,.styleActions,.styleToggle,.choiceLabel{display:flex;align-items:center;justify-content:space-between}
+.styleTop h2{font:38px/1 Pixel,Arial;margin:0}
+#styleDone{width:33px;height:33px;border-radius:50%}
+#styleDone svg{width:22px;height:22px}
+#styleDone:hover,#styleReset:hover{background:#8882}
+.styleGroup{margin:14px 0 0}
+.choiceLabel{font:700 12px Mono,monospace;margin-bottom:6px}
+.choiceLabel span{font-size:11px;color:var(--muted,#555);font-weight:400}
+.choiceGrid{display:grid;gap:8px}
+.playerChoices{grid-template-columns:1.25fr 1fr .78fr 1fr}
+.vinylChoices{grid-template-columns:repeat(6,1fr)}
+.baseChoices{grid-template-columns:repeat(5,1fr)}
+.choiceGrid button{flex-direction:column;gap:3px;min-height:42px;font-size:11px;border-radius:9px;border:1px solid transparent;padding:4px}
+.playerChoices button{border-color:var(--line);padding:5px;font-size:10.5px}
+.choiceGrid button:hover,.styleToggle:hover{background:#8882}
+.choiceGrid button[aria-pressed=true]{border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor;background:#8882}
+.vinylChoices i{width:32px;height:32px;border-radius:50%;box-shadow:0 2px 4px #0006,inset 0 0 0 1px #0002;position:relative}
+.vinylChoices i:before,.vinylChoices i:after{position:absolute;border-radius:50%;content:''}
+.vinylChoices i:before{inset:0;background:repeating-radial-gradient(circle,#0003 0 .7px,transparent .7px 3px)}
+.vinylChoices i:after{inset:35%;background:radial-gradient(circle,#555 0 15%,#e7dfcf 18%)}
+.sample-black{background:linear-gradient(125deg,#040404,#3f4040,#101010);outline:1px solid #8886}
+.sample-clear{background:linear-gradient(60deg,#d5f6fd6e,#99cdda,#e0fbff69)}
+.sample-red{background:linear-gradient(60deg,#9c1728,#ff4d50)}
+.sample-white{background:#fffefa}
+.sample-rainbow{background:linear-gradient(155deg,#ed5178,#ffbd58,#65b690,#456dcd,#ad3297)}
+.sample-art{background:linear-gradient(150deg,transparent 57%,#322653 58%),radial-gradient(circle at 65% 34%,#ffce86 0 14%,transparent 15%),linear-gradient(#442267,#ff875e 60%,#21214b 61%)}
+.baseChoices i{width:100%;height:27px;border-radius:5px;box-shadow:inset 0 1px 1px #fff3,inset 0 0 0 1px #0002}
+.sample-classic{background:linear-gradient(125deg,#eee,#aaa,#cbcaca,#838383)}
+.sample-modern{background:linear-gradient(135deg,#40444d,#11141e)}
+.sample-wood{background:repeating-linear-gradient(4deg,#a56942,#754529 4px,#834a29 6px,#b07445 7px)}
+.sample-metal{background:repeating-linear-gradient(#737e8d44,#38465633 2px),linear-gradient(135deg,#4a6176,#c5d6e4,#455461)}
+.sample-minimal{background:#f9f7ee}
+.styleSwitches{margin-top:15px}
+.styleToggle{border-radius:5px;min-height:36px;font-size:12px;width:100%;padding:0 3px}
+.styleToggle i{border-radius:18px;width:35px;height:20px;background:#8886;padding:3px}
+.styleToggle i:before{content:'';display:block;width:14px;height:14px;border-radius:50%;background:var(--ink);transition:transform .15s}
+.styleToggle[aria-checked=true] i{background:var(--ink)}
+.styleToggle[aria-checked=true] i:before{transform:translateX(15px);background:var(--paper)}
+.styleActions{padding-top:13px;margin-top:auto;border-top:1px solid var(--line)}
+.styleActions button{border-radius:8px;height:34px;font-size:12px;padding:0 13px}
+#styleAccept{background:var(--ink);color:var(--paper);min-width:90px}
+@media(max-height:585px){.stylePanel{padding:11px 18px}.styleGroup{margin-top:7px}.styleToggle{min-height:32px}.styleSwitches{margin-block:8px}.styleTop h2{font-size:32px}.styleActions{padding-top:9px}}
+@media(max-width:770px){.styleWindow{grid-template-columns:42% 58%}.styleShowcase{padding-inline:16px}.stylePanel{padding-inline:16px}}

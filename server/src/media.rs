@@ -301,6 +301,22 @@ async fn opus(work: &Path, track: &Track, info: &Value) -> Result<(), String> {
         "-metadata",
         &format!("artist={}", track.artist),
     ]);
+    // Conserva el género si el proveedor lo identifica expresamente.
+    // Las categorías generales de vídeo no describen un género musical.
+    if let Some(value) = info["genre"]
+        .as_str()
+        .or_else(|| info["genres"].as_array()?.iter().find_map(Value::as_str))
+    {
+        let genre: String = value
+            .trim()
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(280)
+            .collect();
+        if !genre.is_empty() {
+            cmd.args(["-metadata", &format!("genre={genre}")]);
+        }
+    }
     // El motor móvil admite uno o dos canales. Conserva el flujo Opus compatible.
     if info["acodec"] == "opus" && matches!(info["audio_channels"].as_u64(), Some(1 | 2)) {
         cmd.args(["-c:a", "copy"]);
@@ -348,7 +364,7 @@ async fn fetch(work: &Path, track: &mut Track) -> Result<String, String> {
         "-o",
         "in.%(ext)s",
         "--print",
-        "after_move:%(.{id,title,artist,track,uploader,channel,duration,acodec,ext,audio_channels})j",
+        "after_move:%(.{id,title,artist,track,uploader,channel,duration,genre,genres,acodec,ext,audio_channels})j",
         "--",
         &url,
     ]);
@@ -456,15 +472,20 @@ mod tests {
             duration: 1,
             video: None,
         };
-        opus(&dir, &track, &json!({"ext":"m4a","acodec":"aac"}))
-            .await
-            .unwrap();
+        opus(
+            &dir,
+            &track,
+            &json!({"ext":"m4a","acodec":"aac","genres":["Jazz latino"]}),
+        )
+        .await
+        .unwrap();
         let contents = fs::read(dir.join("done.opus")).await.unwrap();
         for part in [
             "OpusHead",
             "OpusTags",
             "Mañana = hoy",
             "Música",
+            "Jazz latino",
             "METADATA_BLOCK_PICTURE=",
         ] {
             assert!(
