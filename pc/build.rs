@@ -7,8 +7,8 @@ fn main() {
         &rc,
         r#"1 ICON "surco.ico"
 1 VERSIONINFO
-FILEVERSION 1,8,0,0
-PRODUCTVERSION 1,8,0,0
+FILEVERSION 1,8,1,0
+PRODUCTVERSION 1,8,1,0
 FILEOS 0x40004
 FILETYPE 1
 BEGIN
@@ -17,9 +17,9 @@ BEGIN
   BLOCK "040904b0"
   BEGIN
    VALUE "FileDescription", "Surco - Reproductor Opus"
-   VALUE "FileVersion", "1.8.0"
+   VALUE "FileVersion", "1.8.1"
    VALUE "ProductName", "Surco"
-   VALUE "ProductVersion", "1.8.0"
+   VALUE "ProductVersion", "1.8.1"
    VALUE "OriginalFilename", "Surco.exe"
   END
  END

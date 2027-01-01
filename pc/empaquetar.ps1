@@ -4,7 +4,7 @@ Set-StrictMode -Version 3
 Add-Type -AssemblyName System.IO.Compression
 $root = [IO.Directory]::GetParent($PSScriptRoot).FullName + '\'
 # Se puede compilar la actualización mientras se escucha música en la versión anterior.
-$outRoot = Join-Path $root 'Surco-1.8.0\'
+$outRoot = Join-Path $root 'Surco-1.8.1\'
 Write-Host "Se prepara la actualización en $outRoot"
 
 function Assert-SurcoDirectory([string] $Folder) {
@@ -176,11 +176,11 @@ if ((Test-Path -LiteralPath "$root\Surco.apk") -and (Test-Path -LiteralPath "$ro
         'Capturas/Android-1.5-Biblioteca.png', 'Capturas/Android-1.5-Descargas.png',
         'LEEME.md', 'server/README.md'
     )
-    Write-SurcoPcArchive 'Surco-1.8.0-Windows-Android.zip' $both
+    Write-SurcoPcArchive 'Surco-1.8.1-Windows-Android.zip' $both
     Copy-SurcoReleaseFile 'Surco.apk'
 }
 
-$ipk = 'tv/app.surco.tv_1.8.0_all.ipk'
+$ipk = 'tv/app.surco.tv_1.8.1_all.ipk'
 if (Test-Path -LiteralPath (Join-Path $root $ipk) -PathType Leaf) {
     Assert-SurcoDirectory (Join-Path $root 'tv')
     Assert-SurcoDirectory (Join-Path $root 'tv/app')
@@ -204,7 +204,7 @@ if (Test-Path -LiteralPath (Join-Path $root $ipk) -PathType Leaf) {
     Write-SurcoPcArchive 'Surco-LG-webOS.zip' $tvFiles $outRoot
     Write-SurcoPcArchive 'Surco-LG-Fuentes.zip' $tvSources $outRoot
     if ($both) {
-        Write-SurcoPcArchive 'Surco-1.8.0-Windows-Android-LG.zip' ($both + $tvFiles) $outRoot
+        Write-SurcoPcArchive 'Surco-1.8.1-Windows-Android-LG.zip' ($both + $tvFiles) $outRoot
     }
 
     # Las entradas ya pasaron las comprobaciones de ruta y contenido del ZIP.

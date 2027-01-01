@@ -163,7 +163,7 @@ footer{border-top:2px solid #44464f;background:linear-gradient(#282a30,#212227);
    mantiene la barra de reproducción al alcance del mando. */
 #normalNav button{padding:0 22px}
 #normalNav button+button{margin-left:16px}
-#statsView{grid-column:1/-1;min-width:0;padding:34px 84px 24px;--accent:var(--surco-ink,#ffdb9c)}
+#statsView{grid-column:1/-1;min-width:0;padding:34px 84px 24px;--accent:#ffdb9c}
 #statsTitle{font-size:66px}
 #statsScope{width:488px;padding:0 22px;margin-left:36px;background:#34353d;justify-content:space-between}
 #statsScope b{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:382px}
@@ -189,3 +189,15 @@ footer{border-top:2px solid #44464f;background:linear-gradient(#282a30,#212227);
 #statsPeak{font:25px Arial;margin-top:6px;color:var(--accent)}
 #statsTips{font:24px/1.2 Arial;color:#b6b8c1;margin-top:21px}
 .surco-oled #statsGrid>div{background:#000;border-color:#3d4048}
+
+/* El foco blanco con borde oscuro identifica la posición del mando incluso
+   cuando el control que tiene el foco ya está marcado con el color de la portada. */
+.surco-dynamic button:focus,.surco-dynamic input:focus{box-shadow:0 0 0 4px #15161a,0 0 0 9px #fff}
+.surco-dynamic #verses:focus{box-shadow:inset 0 0 0 4px #ffffff99}
+.surco-dynamic #normalNav button[aria-pressed=true],.surco-dynamic #filters button[aria-pressed=true],
+.surco-dynamic #connect,.surco-dynamic #styleOptions [aria-checked=true] strong,
+.surco-dynamic .qRow.moving .qHandle{background:var(--surco-ink);color:#171719}
+.surco-dynamic #styleOptions strong,.surco-dynamic .verse.chosen,.surco-dynamic #matches span{color:var(--surco-ink)}
+.surco-dynamic #favorite[aria-pressed=true] svg,.surco-dynamic .liked svg{fill:var(--surco-ink);color:var(--surco-ink)}
+.surco-dynamic .qRow[data-target=up]::before,.surco-dynamic .qRow[data-target=down]::after{background:var(--surco-ink)}
+.surco-dynamic #statsView{--accent:var(--surco-ink)}

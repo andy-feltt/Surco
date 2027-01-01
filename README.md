@@ -6,27 +6,38 @@
 
 Reproduce tu biblioteca Opus, sigue las letras y descubre qué escuchas más. Vincula tus equipos en la red de casa y lleva tus canciones contigo sin conexión.
 
-[**Descargar Surco 1.8.0**](https://github.com/andy-feltt/Surco/releases/tag/v1.8.0) · [Novedades](#novedades-de-180) · [Vincular equipos](Vincular.md) · [Compilar](docs/Compilar.md)
+[**Descargar Surco 1.8.1**](https://github.com/andy-feltt/Surco/releases/tag/v1.8.1) · [Novedades](#novedades-de-181) · [Vincular equipos](Vincular.md) · [Compilar](docs/Compilar.md)
 
-<img src="Capturas-PC/Windows-1.7-Vinilo.png" alt="Reproductor de Surco para Windows con vinilo rojo, carátula central y biblioteca" width="900">
+<img src="Capturas-PC/Windows-1.8.1-Orbita.png" alt="Surco en Windows con el violeta de la portada de Órbita" width="43%">
+<img src="Capturas-TV/TV-1.8.1-Marea.png" alt="Surco en LG webOS con el tono coral de Marea baja y la portada en el vinilo" width="54%">
 
 </div>
 
 ## Descargas
 
-| Equipo | Descarga de la versión 1.8.0 | Guía |
+| Equipo | Descarga de la versión 1.8.1 | Guía |
 | --- | --- | --- |
-| **Windows, Android y LG** | [Paquete completo](https://github.com/andy-feltt/Surco/releases/download/v1.8.0/Surco-1.8.0-Windows-Android-LG.zip) | [Vincular los tres equipos](Vincular.md) |
-| Windows y Android | [PC, servidor y APK](https://github.com/andy-feltt/Surco/releases/download/v1.8.0/Surco-1.8.0-Windows-Android.zip) | [Sincronizar por QR](Vincular.md#vincular-android-por-qr) |
-| Windows x64 | [Aplicación portátil y servidor](https://github.com/andy-feltt/Surco/releases/download/v1.8.0/Surco-PC.zip) | [Usar Surco en Windows](pc/LEEME.md) |
-| Android 8.0 o posterior | [APK firmado](https://github.com/andy-feltt/Surco/releases/download/v1.8.0/Surco.apk) | [Instalar en el teléfono](LEEME.md) |
-| LG webOS TV 6 o posterior | [IPK con instalador para Windows](https://github.com/andy-feltt/Surco/releases/download/v1.8.0/Surco-LG-webOS.zip) · [Solo IPK](https://github.com/andy-feltt/Surco/releases/download/v1.8.0/app.surco.tv_1.8.0_all.ipk) | [Instalar con Developer Mode](tv/Instalar.md) |
+| **Windows, Android y LG** | [Paquete completo](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco-1.8.1-Windows-Android-LG.zip) | [Vincular los tres equipos](Vincular.md) |
+| Windows y Android | [PC, servidor y APK](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco-1.8.1-Windows-Android.zip) | [Sincronizar por QR](Vincular.md#vincular-android-por-qr) |
+| Windows x64 | [Aplicación portátil y servidor](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco-PC.zip) | [Usar Surco en Windows](pc/LEEME.md) |
+| Android 8.0 o posterior | [APK firmado](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco.apk) | [Instalar en el teléfono](LEEME.md) |
+| LG webOS TV 6 o posterior | [IPK con instalador para Windows](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco-LG-webOS.zip) · [Solo IPK](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/app.surco.tv_1.8.1_all.ipk) | [Instalar con Developer Mode](tv/Instalar.md) |
 
-[Sumas SHA-256 de las descargas](https://github.com/andy-feltt/Surco/releases/download/v1.8.0/SHA256SUMS.txt) · [Historial de versiones](CHANGELOG.md)
+[Sumas SHA-256 de las descargas](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/SHA256SUMS.txt) · [Historial de versiones](CHANGELOG.md)
 
 > **Si ya usas Surco**, cierra la aplicación de Windows y el servidor anterior. Extrae el ZIP en una carpeta nueva y conserva todo el contenido de `SurcoPC`. Instala el APK sobre la versión anterior para mantener la biblioteca del teléfono. Si tienes una LG, actualiza también el IPK.
 
-## Novedades de 1.8.0
+## Novedades de 1.8.1
+
+La opción **Colores de la portada** da más peso a los tonos vivos de la ilustración, incluso cuando gran parte de la imagen es oscura. Prueba las canciones de muestra **Órbita** y **Marea baja** para ver cómo el fondo y los controles pasan del violeta al coral.
+
+- **Windows y Android** · Activa **Ajustes → Personalizar reproductor → Colores de la portada**. El nombre del artista y los controles ajustan su contraste al tema [claro](Capturas-PC/Windows-1.8.1-Marea-Claro.png) u oscuro.
+- **LG webOS** · Abre **Estilo → Colores de la portada**. La fila de la canción que suena toma el color de la carátula, igual que en Windows. El aro de enfoque sigue indicando qué botón has seleccionado con el mando.
+- **Modo OLED** · El fondo permanece negro y los controles conservan el color de la canción.
+
+Cada equipo guarda su propia configuración. Esta actualización visual sigue usando el servidor **1.8.0** incluido en el paquete de Windows.
+
+## Estadísticas y sincronización
 
 ### Tu música en cifras
 
@@ -39,7 +50,7 @@ Abre el icono de barras en Windows, **Ajustes → Estadísticas de escucha** en 
 
 <img src="Capturas-PC/Windows-1.8-Estadisticas.png" alt="Panel de estadísticas de Windows con cifras de ejemplo y filtro de dispositivo" width="900">
 
-El historial empieza con esta versión. Las capturas muestran datos de ejemplo. Surco cuenta una reproducción al escuchar 30 segundos o la mitad de una pista corta. Cambiar manualmente de canción antes del 90 % cuenta como salto si ya escuchaste parte de ella. [Ver el panel en LG](Capturas-TV/TV-1.8-Estadisticas.png) · [Cómo se calcula el historial](Vincular.md#cómo-leer-las-estadísticas)
+El historial se registra desde la versión 1.8.0. Las capturas muestran datos de ejemplo. Surco cuenta una reproducción al escuchar 30 segundos o la mitad de una pista corta. Cambiar manualmente de canción antes del 90 % cuenta como salto si ya escuchaste parte de ella. [Ver el panel en LG](Capturas-TV/TV-1.8-Estadisticas.png) · [Cómo se calcula el historial](Vincular.md#cómo-leer-las-estadísticas)
 
 ### Vinculación por QR y búsqueda de la PC
 

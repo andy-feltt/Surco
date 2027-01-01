@@ -19,7 +19,7 @@ body:
     id: versions
     attributes:
       label: Versión de Surco, versión del sistema y modelo
-      placeholder: "Surco 1.8.0, webOS TV 6, servidor 1.8.0"
+      placeholder: "Surco 1.8.1, webOS TV 6, servidor 1.8.0"
     validations:
       required: true
   - type: dropdown

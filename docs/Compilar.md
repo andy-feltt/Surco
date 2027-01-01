@@ -1,4 +1,4 @@
-# Compilar Surco 1.8.0 desde el repositorio
+# Compilar Surco 1.8.1 desde el repositorio
 
 Los scripts de distribución se ejecutan en **Windows x64**. Abre PowerShell en la raíz del proyecto, donde están `Cargo.toml`, `Compilar.ps1`, `pc/`, `server/` y `tv/`. Usa una ruta corta y conserva los archivos de bloqueo de Cargo. La primera compilación descarga dependencias.
 
@@ -10,8 +10,8 @@ Para instalar las aplicaciones ya compiladas, consulta las guías de [Windows](.
 | --- | --- | --- |
 | Android | PowerShell, `curl.exe` y `tar.exe`. El script prepara JDK, SDK, NDK y Rust. | `Surco.apk` |
 | Servidor | Rust estable para Windows x64, Python 3, `yt-dlp`, FFmpeg y `curl.exe` en el `PATH` | `Servidor/SurcoServidor.exe` y `Servidor/runtime/` |
-| Windows | Requisitos del servidor y Microsoft Edge WebView2 Runtime para abrir la app | `Surco-1.8.0/SurcoPC/Surco.exe` y `Surco-PC.zip` |
-| LG webOS TV 6 o posterior | Node.js 20 o posterior, npm, FFmpeg y la CLI oficial de LG | `tv/app.surco.tv_1.8.0_all.ipk` |
+| Windows | Requisitos del servidor y Microsoft Edge WebView2 Runtime para abrir la app | `Surco-1.8.1/SurcoPC/Surco.exe` y `Surco-PC.zip` |
+| LG webOS TV 6 o posterior | Node.js 20 o posterior, npm, FFmpeg y la CLI oficial de LG | `tv/app.surco.tv_1.8.1_all.ipk` |
 
 Para generar el paquete de las tres aplicaciones, compila en este orden **Android → LG → Windows**. El script de Windows compila también el servidor. Si solo necesitas una aplicación, puedes ir directamente a su sección.
 
@@ -61,7 +61,7 @@ El script compila el [servidor](../server/README.md), prepara sus dependencias d
 La aplicación de Windows incorpora una prueba con datos temporales. Después de compilar, ejecútala desde la raíz.
 
 ```powershell
-$proceso = Start-Process -FilePath .\Surco-1.8.0\SurcoPC\Surco.exe -ArgumentList '--prueba' -WindowStyle Hidden -Wait -PassThru
+$proceso = Start-Process -FilePath .\Surco-1.8.1\SurcoPC\Surco.exe -ArgumentList '--prueba' -WindowStyle Hidden -Wait -PassThru
 Get-Content -Encoding UTF8 "$env:TEMP\Surco-Prueba-$($proceso.Id)\resultado.txt"
 ```
 
@@ -82,7 +82,9 @@ node tv/prueba.cjs
 
 La prueba de Windows usa el ejecutable de consola del núcleo Rust. La prueba de TV inicia una copia temporal del servidor y abre la interfaz en Edge. Para verificar el decodificador de un televisor concreto, reproduce **Marea baja** y una pista compartida en la [LG real](../tv/Instalar.md#comprobar-el-audio).
 
-### Comprobación manual de la versión 1.8.0
+### Comprobación manual de la versión 1.8.1
+
+Activa **Colores de la portada**, pasa de **Marea baja** a **Órbita** y comprueba el cambio de coral a violeta. En modo OLED, el fondo debe seguir negro y los controles deben adoptar el color de la portada.
 
 - El script de preparación de Android obtiene ZXing Core 3.5.3 y verifica su SHA-256 antes de compilar el lector QR. El generador de Windows utiliza el módulo Rust qrcode de forma local.
 - Vincula Windows y Android por QR. Comprueba que el teléfono vuelva a conectarse cuando la PC cambie de IP en la red privada.
@@ -103,6 +105,6 @@ Con el APK, el IPK y los ejecutables actualizados, puedes volver a generar los Z
 .\Empaquetar.ps1
 ```
 
-El primer script escribe `Surco-PC.zip` y `Surco-1.8.0-Windows-Android.zip` en la raíz. En `Surco-1.8.0/` deja `Surco-LG-webOS.zip` y `Surco-1.8.0-Windows-Android-LG.zip`. El segundo prepara `Surco-Android-PC.zip` con el APK y el servidor independiente. Los paquetes de código se generan por separado.
+El primer script escribe `Surco-PC.zip` y `Surco-1.8.1-Windows-Android.zip` en la raíz. En `Surco-1.8.1/` deja `Surco-LG-webOS.zip` y `Surco-1.8.1-Windows-Android-LG.zip`. El segundo prepara `Surco-Android-PC.zip` con el APK y el servidor independiente. Los paquetes de código se generan por separado.
 
-Antes de distribuir `Surco-1.8.0/Surco-1.8.0-Windows-Android-LG.zip`, comprueba que Windows, Android, LG y el servidor indiquen la versión **1.8.0**.
+Antes de distribuir `Surco-1.8.1/Surco-1.8.1-Windows-Android-LG.zip`, comprueba que Windows, Android y LG indiquen la versión **1.8.1** y que el servidor sea **1.8.0**.

@@ -157,6 +157,73 @@ let browser;
  };
  await transport();
  await snap('Inicio');
+ // Comprobar los colores que realmente se pintan, también si una regla del tema
+ // se impone sobre los estilos derivados de la portada.
+ const palette=async name=>{
+   await page.mouse.move(1,1);
+   await page.locator('#deck .albumPhoto').evaluate(img=>img.decode());
+   const png=await snap(name);
+   return page.evaluate(async data=>{
+     const image=new Image();
+     image.src='data:image/png;base64,'+data;
+     await image.decode();
+     const canvas=document.createElement('canvas');
+     canvas.width=image.width;canvas.height=image.height;
+     const ctx=canvas.getContext('2d',{willReadFrequently:true});
+     ctx.drawImage(image,0,0);
+     const pixel=(x,y)=>Array.from(ctx.getImageData(x,y,1,1).data.slice(0,3));
+     const box=q=>document.querySelector(q).getBoundingClientRect();
+     const player=box('#player'),chip=box('#artist'),row=box('.row.now'),play=box('#mini .play');
+     const ink=q=>getComputedStyle(document.querySelector(q)).color.match(/\d+/g).slice(0,3).map(Number);
+     const luminance=rgb=>rgb.reduce((v,c,i)=>v+[.2126,.7152,.0722][i]*(c<=10?c/3294.6:((c/255+.055)/1.055)**2.4),0);
+     const contrast=(selector,bg)=>{
+       const a=luminance(ink(selector))+.05,b=luminance(bg)+.05;
+       return Math.max(a/b,b/a);
+     };
+     const button=pixel(play.left+6,play.top+play.height/2);
+     return {
+       wash:pixel(player.left+18,player.top+20),accent:ink('.row.now strong'),button,
+       artist:contrast('#artist',pixel(chip.left+8,chip.top+chip.height/2)),
+       selected:contrast('.row.now strong',pixel(row.left+8,row.top+row.height/2)),
+       control:contrast('#mini .play',button)
+     };
+   },png.toString('base64'));
+ };
+ const chroma=rgb=>Math.max(...rgb)-Math.min(...rgb);
+ const legible=colors=>assert(colors.artist>=4.5&&colors.selected>=4.5&&colors.control>=4.5&&chroma(colors.button)>=40,
+   'Contraste de artista, fila seleccionada y control de reproducción '+JSON.stringify(colors));
+ const neutral=()=>page.locator('#player').evaluate(el=>getComputedStyle(el).background);
+ const original=await neutral();
+ await page.evaluate(()=>window.SurcoStyle.set({dynamic:true}));
+ const swatches=[];
+ for(const id of ['demo1','demo2','demo3']){
+   await click('#songs .choose[data-id='+id+']');
+   await page.waitForFunction(id=>state.current===id&&state.playing,id);
+   const colors=await palette('Color-Despues-'+id);
+   swatches.push(colors);
+   assert(chroma(colors.wash)>=30&&chroma(colors.accent)>=40,id+' · fondo y acento reconocibles '+JSON.stringify(colors));
+   legible(colors);
+ }
+ for(const key of ['wash','accent'])assert.equal(new Set(swatches.map(c=>c[key].join())).size,3);
+ await click('#miniToggle');await page.waitForSelector('body.floating #floatSeek');
+ await page.mouse.move(1,1);await snap('Color-Flotante-demo3');
+ assert.equal(await page.locator('#mini .play').evaluate(el=>getComputedStyle(el).backgroundColor),
+   'rgb('+swatches[2].button.join(', ')+')','El minirreproductor conserva el acento de la pista');
+ await click('#floatExpand');await page.waitForSelector('body:not(.floating) #deck');
+ await click('#songs .choose[data-id=demo1]');await page.waitForFunction(()=>state.current==='demo1');
+ await click('nav [data-go=settings]');await click('[data-theme=light]');await click('nav [data-go=library]');
+ const light=await palette('Color-Claro-demo1');
+ legible(light);
+ assert(chroma(light.wash)>=30,'Portada en claro '+JSON.stringify(light));
+ await page.evaluate(()=>window.SurcoStyle.set({oled:true}));
+ const oled=await palette('Color-OLED-demo1');
+ assert.deepEqual(oled.wash,[0,0,0]);
+ legible(oled);
+ assert(chroma(oled.accent)>=40,'OLED mantiene el acento');
+ await page.evaluate(()=>window.SurcoStyle.reset());
+ await click('nav [data-go=settings]');await click('[data-theme=dark]');await click('nav [data-go=library]');
+ assert.equal(await neutral(),original,'El fondo se restablece al desactivar los colores de la portada');
+ await click('.play');await page.waitForFunction(()=>!state.playing);
  await click('nav [data-go=listening]');
  await page.waitForSelector('#listenReport');
  assert.equal(await page.locator('#listenTotal').getAttribute('title'),'635 min');

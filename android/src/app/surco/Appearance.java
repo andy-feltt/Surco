@@ -20,7 +20,7 @@ final class Appearance {
     private Dialog dialog;
     private LinearLayout options;
     private View preview;
-    private int dominant;
+    private CoverPalette palette;
     int model,base,vinyl;
     boolean dynamic,label;
     Bitmap art;
@@ -35,56 +35,30 @@ final class Appearance {
         label=prefs.getBoolean("label",false);
     }
     private int dp(float n){return ui.dp(n);}
-    // Favor vivid midtones. A dark or white border should not dominate the palette.
-    private static int dominant(Bitmap img){
-        double[] score=new double[24];
-        long[] red=new long[24],green=new long[24],blue=new long[24];
-        int[] count=new int[24];
-        float[] hsv=new float[3];
-        int best=0;
-        for(int y=1;y<48;y+=2)for(int x=1;x<48;x+=2){
-            int c=img.getPixel(img.getWidth()*x/48,img.getHeight()*y/48);
-            if(Color.alpha(c)<128)continue;
-            Color.colorToHSV(c,hsv);
-            int i=(int)(hsv[0]/15)%24;
-            double w=.03+hsv[1]*hsv[1]*hsv[2];
-            score[i]+=w;
-            red[i]+=Color.red(c);green[i]+=Color.green(c);blue[i]+=Color.blue(c);
-            count[i]++;
-        }
-        for(int i=1;i<24;i++)if(score[i]>score[best])best=i;
-        int n=Math.max(1,count[best]);
-        return Color.rgb((int)(red[best]/n),(int)(green[best]/n),(int)(blue[best]/n));
+    private CoverPalette sample(Bitmap img){
+        Bitmap small=Bitmap.createScaledBitmap(img,32,32,true);
+        int[] pixels=new int[32*32];
+        small.getPixels(pixels,0,32,0,0,32,32);
+        if(small!=img)small.recycle();
+        return new CoverPalette(pixels,ui.paper,ui.dark);
     }
-    static int mix(int a,int b,float x){
-        return Color.rgb(Math.round(Color.red(a)*(1-x)+Color.red(b)*x),
-                Math.round(Color.green(a)*(1-x)+Color.green(b)*x),
-                Math.round(Color.blue(a)*(1-x)+Color.blue(b)*x));
-    }
-    int tinted(float weight){return mix(ui.paper,dominant,weight);}
-    int accent(){
-        if(!dynamic||art==null)return ui.ink;
-        // Keep a strong light/dark contrast even for monochrome covers.
-        int tint=dominant;
-        for(int i=0;i<8&&(ui.dark?Color.luminance(tint)<.49:Color.luminance(tint)>.125);i++)
-            tint=mix(tint,ui.ink,.18f);
-        return tint;
-    }
+    int accent(){return dynamic&&palette!=null?palette.accent:ui.ink;}
+    CoverPalette background(){return dynamic&&!ui.oled?palette:null;}
     void bind(JSONObject track){
         String id=track==null?"":track.optString("id");
         title=track==null?"SURCO":track.optString("title","SURCO");
         if(id.equals(bound))return;
-        bound=id;art=null;
+        bound=id;art=null;palette=null;
         refresh();
         ui.playerCover(track,img->{
             if(!bound.equals(id))return;
-            art=img;dominant=dominant(img);refresh();
+            art=img;palette=sample(img);refresh();
         });
     }
     private void refresh(){
         host.appearanceChanged();
         if(preview!=null){
-            preview.setBackground(ui.shape(dynamic&&art!=null&&!ui.oled?tinted(.16f):ui.paper,16,ui.line,1));
+            preview.setBackground(ui.shape(background()!=null?palette.tint:ui.paper,16,ui.line,1));
             preview.invalidate();
         }
     }

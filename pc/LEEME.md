@@ -1,10 +1,10 @@
-# Surco 1.8.0 para Windows x64
+# Surco 1.8.1 para Windows x64
 
-Surco 1.8.0 incorpora estadísticas por equipo, vinculación por QR y mejoras en la sincronización de letras. En Windows también puedes dejar una ventana pequeña sobre otras aplicaciones. Para usar todas las novedades en el teléfono y la TV, actualiza también esas aplicaciones a 1.8.0.
+En **Ajustes → Personalizar reproductor → Colores de la portada**, activa los nuevos fondos y acentos. En OLED los controles cambian de color y el fondo se mantiene negro. En Windows también puedes dejar una ventana pequeña sobre otras aplicaciones. Para usar todas las novedades en el teléfono y la TV, actualiza también esas aplicaciones a 1.8.1.
 
 ## Empezar
 
-1. Extrae **Surco-PC.zip** o el paquete conjunto que elegiste. **Surco-1.8.0-Windows-Android.zip** incluye la aplicación de Android y **Surco-1.8.0-Windows-Android-LG.zip** añade también la de TV. Mantén juntos `SurcoPC/Surco.exe`, `WebView2Loader.dll` y la subcarpeta `Servidor`. Si estás actualizando, cierra el reproductor anterior. Si iniciaste el servidor desde una consola, ciérralo con **Ctrl+C**.
+1. Extrae **Surco-PC.zip** o el paquete conjunto que elegiste. **Surco-1.8.1-Windows-Android.zip** incluye la aplicación de Android y **Surco-1.8.1-Windows-Android-LG.zip** añade también la de TV. Mantén juntos `SurcoPC/Surco.exe`, `WebView2Loader.dll` y la subcarpeta `Servidor`. Si estás actualizando, cierra el reproductor anterior. Si iniciaste el servidor desde una consola, ciérralo con **Ctrl+C**.
 2. Abre **Surco.exe**. El reproductor arranca en pausa con tres canciones originales de muestra. Pulsa el botón de reproducción o el vinilo para escuchar.
 3. Pulsa **Importar** o arrastra uno o varios archivos Ogg Opus a la ventana. Surco acepta audio Opus de uno o dos canales en archivos `.opus`, `.ogg` o `.oga`. Una extensión Ogg también puede contener otros códecs, como Vorbis, que este reproductor no admite.
 4. Busca por canción, artista o álbum. Puedes filtrar por favoritas, descargadas o locales y ordenar por fecha de incorporación, título, artista o duración. El botón de cola de la barra inferior muestra la secuencia actual.
@@ -100,8 +100,8 @@ Surco comparte las descargas, los archivos Opus importados, las favoritas, las l
 
 ## Vincular un televisor LG
 
-1. En un LG con **webOS TV 6 o posterior**, instala Surco siguiendo la guía `tv/Instalar.md` de **Surco-1.8.0-Windows-Android-LG.zip**. Para actualizar la app de TV, vuelve a ejecutar **Instalar en LG.cmd** con el IPK de la versión 1.8.0. Puedes vincular el televisor directamente con Windows sin usar un teléfono.
-2. Conecta ambos equipos a la misma red privada de confianza. Cierra las versiones anteriores del servidor. En Surco 1.8.0 para Windows, abre **Ajustes → Sincronización con Android y TV** y activa **Sincronizar biblioteca**. Pulsa el ojo para ver la clave.
+1. En un LG con **webOS TV 6 o posterior**, instala Surco siguiendo la guía `tv/Instalar.md` de **Surco-1.8.1-Windows-Android-LG.zip**. Para actualizar la app de TV, vuelve a ejecutar **Instalar en LG.cmd** con el IPK de la versión 1.8.1. Puedes vincular el televisor directamente con Windows sin usar un teléfono.
+2. Conecta ambos equipos a la misma red privada de confianza. Cierra las versiones anteriores del servidor. En Surco 1.8.1 para Windows, abre **Ajustes → Sincronización con Android y TV** y activa **Sincronizar biblioteca**. Pulsa el ojo para ver la clave.
 3. En la TV abre **Vincular PC**, introduce la dirección y la clave de la PC y pulsa **Conectar**. Deja abierta la aplicación de Windows mientras escuchas la biblioteca compartida.
 
 Al elegir una pista compartida en la TV, el servidor usa FFmpeg con `libmp3lame` para generar en memoria un MP3 estéreo a 192 kb/s. El original Opus permanece intacto. La conversión puede tardar unos segundos. El reproductor de webOS recibe una dirección temporal para esa canción que permite pedir segmentos del MP3 al avanzar o retroceder. El límite de 64 MiB por pista se aplica al MP3 generado para la TV.
@@ -165,6 +165,6 @@ Si el servicio no arranca, verifica la carpeta Servidor y las herramientas anter
 
 Desde la raíz del código extraído, con Rust estable para Windows x64, Python 3 y PowerShell, ejecuta `.\pc\compilar.ps1 -ReconstruirServidor`. Las pruebas del servidor necesitan las herramientas de descarga anteriores y FFmpeg con `libmp3lame`. Con el destino GNU, el script del servidor prepara las herramientas de MinGW en el proyecto. Con MSVC, abre PowerShell desde un entorno con el compilador de C++ y el SDK de Windows, incluido `rc.exe`. La primera compilación requiere Internet.
 
-El script ejecuta las pruebas del motor y la aplicación. También puedes ejecutar `.\Surco-1.8.0\SurcoPC\Surco.exe --prueba` para comprobar la interfaz integrada, WinMM a volumen cero, las importaciones y la conexión al servicio con datos temporales en `%TEMP%\Surco-Prueba-<PID>`. El resultado se escribe en `resultado.txt`. Para comprobar la transferencia completa sin depender de Internet, la prueba usa una canción de muestra en la caché temporal del servidor.
+El script ejecuta las pruebas del motor y la aplicación. También puedes ejecutar `.\Surco-1.8.1\SurcoPC\Surco.exe --prueba` para comprobar la interfaz integrada, WinMM a volumen cero, las importaciones y la conexión al servicio con datos temporales en `%TEMP%\Surco-Prueba-<PID>`. El resultado se escribe en `resultado.txt`. Para comprobar la transferencia completa sin depender de Internet, la prueba usa una canción de muestra en la caché temporal del servidor.
 
 Las licencias de las dependencias, las fuentes tipográficas y los componentes del servidor se incluyen en la distribución.

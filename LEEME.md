@@ -1,14 +1,14 @@
-# Surco 1.8.0 para Android
+# Surco 1.8.1 para Android
 
 Reproductor de música para Android 8.0 o posterior. El APK incluye tres canciones originales para probarlo sin configurar nada. El servidor de Windows permite añadir música desde enlaces y compartir canciones, favoritas y letras con Surco para PC.
 
-Esta versión añade estadísticas de escucha, vinculación por QR y búsqueda automática de la PC. Para actualizar, instala **Surco.apk** sobre la versión anterior. Desinstalar la app borra la biblioteca local.
+En **Ajustes → Personalizar reproductor → Colores de la portada**, activa el nuevo degradado y los controles a juego. El modo OLED conserva el fondo negro. Para actualizar, instala **Surco.apk** sobre la versión anterior. Desinstalar la app borra la biblioteca local.
 
 | Qué quieres instalar | Paquete |
 | --- | --- |
 | Android y el servidor independiente de Windows | `Surco-Android-PC.zip` |
-| Windows y Android | `Surco-1.8.0-Windows-Android.zip` |
-| Windows, Android y LG webOS TV 6 o posterior | `Surco-1.8.0-Windows-Android-LG.zip` |
+| Windows y Android | `Surco-1.8.1-Windows-Android.zip` |
+| Windows, Android y LG webOS TV 6 o posterior | `Surco-1.8.1-Windows-Android-LG.zip` |
 
 Consulta las capturas del [reproductor](Capturas/Android-1.7-Reproductor.png), la [cola](Capturas/Android-1.7-Cola.png), la [biblioteca](Capturas/Android-1.5-Biblioteca.png) y [Descargas](Capturas/Android-1.5-Descargas.png). Para conectarte, usa en el teléfono la dirección que muestra tu PC.
 
@@ -97,8 +97,8 @@ Surco comparte las descargas, los archivos Opus importados, las favoritas, las l
 
 ## Escuchar en un televisor LG
 
-1. Sigue `tv/Instalar.md` del paquete **Surco-1.8.0-Windows-Android-LG.zip** para instalar o actualizar Surco en un LG con webOS TV 6 o posterior.
-2. Conecta el televisor a la misma red privada de confianza que la PC. Mantén abierto Surco 1.8.0 en Windows con **Sincronizar biblioteca** activado. Si acabas de importar música en Android, pulsa **Sincronizar ahora** y espera a que termine la copia.
+1. Sigue `tv/Instalar.md` del paquete **Surco-1.8.1-Windows-Android-LG.zip** para instalar o actualizar Surco en un LG con webOS TV 6 o posterior.
+2. Conecta el televisor a la misma red privada de confianza que la PC. Mantén abierto Surco 1.8.1 en Windows con **Sincronizar biblioteca** activado. Si acabas de importar música en Android, pulsa **Sincronizar ahora** y espera a que termine la copia.
 3. En la TV elige **Vincular PC**, introduce la dirección y la clave que muestra Windows y pulsa **Conectar**.
 
 La TV solicita cada canción a la PC. FFmpeg genera un MP3 en memoria a partir del Opus y conserva el archivo original. Mantén encendida la PC para escuchar la biblioteca compartida. En la TV puedes marcar favoritas, leer las letras compartidas y ajustar sus tiempos con **Ajustes de letra**. Desde ahí, pulsa **Cambiar · LRCLIB** para buscar y guardar otra versión. Para importar un archivo, usa Android o Windows.

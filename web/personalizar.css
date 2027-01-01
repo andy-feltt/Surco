@@ -41,12 +41,27 @@
 @keyframes surco-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.surcoReel,.surcoSpinningCD,#preview-rotor{animation:none}}
 /* Acentos extraídos de la portada con luminosidad ajustada al tema. */
-.surco-dynamic #app #player,.surco-dynamic #screen,.surco-dynamic #styleDialog .styleShowcase{background:radial-gradient(ellipse at 32% 17%,var(--surco-wash),var(--paper,#191a1d) 92%)}
-.surco-dynamic #player #artist,.surco-dynamic .track.selected,.surco-dynamic .row.now:before,.surco-dynamic .navBtn[aria-current=true]{background:var(--surco-tint)}
-.surco-dynamic .track.selected b,.surco-dynamic .track.selected i,.surco-dynamic .brand,.surco-dynamic #buttons [aria-pressed=true],.surco-dynamic #showLyrics[aria-pressed=true],.surco-dynamic #ordinal,.surco-dynamic #elapsed,.surco-dynamic .row.now strong,.surco-dynamic #styleDialog [aria-pressed=true]{color:var(--surco-ink)}
-.surco-dynamic footer,.surco-dynamic #screen footer,.surco-dynamic header{background:linear-gradient(125deg,var(--surco-tint),transparent),var(--paper,#191a1d)}
-.surco-dynamic #progress,.surco-dynamic #bars span.elapsed,.surco-dynamic #wave .lit,.surco-dynamic .row.now:after,.surco-dynamic #buttons #play,.surco-dynamic footer [data-act=toggle]{background:var(--surco-ink);color:var(--paper,#171719)}
+/* El color más intenso rodea el disco. Los paneles de lectura reciben un tono más tenue. */
+.surco-dynamic #app #player,.surco-dynamic #screen,.surco-dynamic #styleDialog .styleShowcase{
+  background:radial-gradient(ellipse at 34% 17%,var(--surco-wash) 0%,var(--surco-shade) 54%,var(--paper,#191a1d) 100%)
+}
+.surco-dynamic #right{background:var(--surco-surface)}
+.surco-dynamic .track.selected,.surco-dynamic .row.now:before{background:var(--surco-tint)}
+.surco-dynamic .track.selected b,.surco-dynamic .track.selected i,.surco-dynamic .brand,
+.surco-dynamic #buttons [aria-pressed=true],.surco-dynamic #showLyrics[aria-pressed=true],
+.surco-dynamic #ordinal,.surco-dynamic #elapsed,.surco-dynamic .row.now strong,.surco-dynamic .row.now .num,
+.surco-dynamic #app .liked,.surco-dynamic #styleDialog [aria-pressed=true]{color:var(--surco-ink)}
+.surco-dynamic footer,.surco-dynamic #screen footer,.surco-dynamic header{
+  background:linear-gradient(115deg,var(--surco-tint),var(--surco-surface) 88%)
+}
+.surco-dynamic #player #artist,.surco-dynamic #progress,.surco-dynamic #bars span.elapsed,
+.surco-dynamic #wave .lit,.surco-dynamic .row.now:after,.surco-dynamic #buttons #play,
+.surco-dynamic #mini .transport [data-act=toggle],.surco-dynamic #app #filter button[aria-pressed=true]{
+  background:var(--surco-ink);color:var(--paper,#171719)
+}
 .surco-dynamic #buttons #play{color:#171719}
+.surco-dynamic #mini .transport [data-act=toggle]:hover{filter:brightness(1.08)}
+.surco-dynamic #app #floatSeek,.surco-dynamic #app #volume{--ink:var(--surco-ink)}
 .surco-oled{--paper:#000;--ink:#f5f5f5;--surface:#141416;--line:#363637;--muted:#c1c2c7;--faint:#ffffff12;color-scheme:dark}
 html.surco-oled,html.surco-oled body,.surco-oled #screen,.surco-oled #app,.surco-oled #app #player,.surco-oled #right,.surco-oled #styleDialog,.surco-oled #styleDialog .styleShowcase,.surco-oled header,.surco-oled footer,.surco-oled #screen footer,.surco-oled #settings,.surco-oled #library,.surco-oled #downloads,.surco-oled #queueList{background:#000;box-shadow:none}
 .surco-oled #searchBox,.surco-oled #searchBox:focus-within,.surco-oled .field{background:#09090b}

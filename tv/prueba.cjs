@@ -217,6 +217,76 @@ async function checkDiscoveryAndHistory(browser,base,key,api) {
   } finally { await context.close(); }
 }
 
+async function checkCoverColors(browser) {
+  const page=await browser.newPage({viewport:hd});
+  try {
+    const el=selector=>page.locator(selector);
+    const colors=()=>page.evaluate(()=>{
+      const style=selector=>getComputedStyle(document.querySelector(selector));
+      return {
+        background:style('#screen').backgroundImage,
+        canvas:style('#screen').backgroundColor,
+        bars:['header','footer'].map(selector=>[style(selector).backgroundColor,style(selector).backgroundImage]),
+        play:style('#play').backgroundColor,
+        icon:style('#play').color,
+        nav:style('#normalNav button[aria-pressed=true]').backgroundColor,
+        active:style('.track.selected b').color,
+        ring:style('#play').boxShadow
+      };
+    });
+    const rgb=color=>color.match(/\d+/g).map(Number);
+    const luminance=color=>rgb(color).reduce((sum,c,i)=>{
+      const v=c/255;
+      return sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+    },0);
+    const checkContrast=palette=>{
+      assert.equal(palette.nav,palette.play,'El menú activo y el botón de reproducción usan el acento de la portada');
+      assert.equal(palette.active,palette.play,'La canción activa mantiene el mismo acento');
+      assert.match(palette.ring,/rgb\(255, 255, 255\)/,'El mando mantiene un foco blanco separado del acento');
+      assert((luminance(palette.play)+.05)/(luminance(palette.icon)+.05)>=4.5,'Contraste del icono de reproducción');
+    };
+    const save=async name=>{
+      await el('#play').focus();
+      await page.mouse.move(1,1);
+      await page.screenshot({path:path.join(target,name),animations:'disabled'});
+      const palette=await colors();
+      checkContrast(palette);
+      return palette;
+    };
+    await page.goto(pathToFileURL(path.join(target,'app','index.html')).href);
+    await el('#play:focus').waitFor();
+    const normal=await colors();
+    await el('#styleTab').click();
+    await el('[data-style="dynamic"]').click();
+    await el('[data-style="label"]').click();
+    await el('#libraryTab').click();
+    const warm=await save('TV-1.8.1-Marea.png');
+    assert.notEqual(warm.background,normal.background);
+    assert.notEqual(warm.play,normal.play);
+    await el('#tracks [data-id="demo2"]').click();
+    await el('#screen.playing').waitFor();
+    await el('#play').click();
+    await el('#cover[src="demo2.jpg"]').waitFor();
+    const cool=await save('TV-1.8.1-Orbita.png');
+    assert.notEqual(warm.background,cool.background);
+    const first=rgb(warm.play),second=rgb(cool.play);
+    assert(first.some((v,i)=>Math.abs(v-second[i])>=32),'Dos portadas diferentes deben distinguirse en los controles');
+    await el('#styleTab').click();
+    await el('[data-style="oled"]').click();
+    await el('#libraryTab').click();
+    const oled=await save('TV-1.8.1-OLED.png');
+    assert.equal(oled.play,cool.play);
+    assert.equal(oled.canvas,'rgb(0, 0, 0)');
+    assert.equal(oled.background,'none');
+    for (const bar of oled.bars) assert.deepEqual(bar,['rgb(0, 0, 0)','none']);
+    await el('#styleTab').click();
+    await el('#styleReset').click();
+    await el('#libraryTab').click();
+    assert.equal((await colors()).background,normal.background);
+    assert.equal((await colors()).play,normal.play);
+  } finally { await page.close(); }
+}
+
 async function checkCustomization(browser) {
   const context = await browser.newContext({ viewport: hd, serviceWorkers:'block' });
   const errors=[];
@@ -730,6 +800,8 @@ async function main() {
       channel: 'msedge', headless: true, args: ['--mute-audio', '--disable-background-networking', '--no-proxy-server']
     });
     checkCounter();
+    await checkCoverColors(browser);
+    console.log('Colores de portada, contraste de controles, foco del mando y fondo OLED correctos.');
     await checkCustomization(browser);
     await checkDiscoveryAndHistory(browser,base,key,api);
     console.log('Minutos, saltos, evolución, filtros por dispositivo, copia sin conexión y reconexión verificada por nombre correctos.');

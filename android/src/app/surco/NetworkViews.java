@@ -288,7 +288,7 @@ final class NetworkViews {
         add(page, stats, 9);
         add(page, ui.button("Importar archivos Opus", false, () -> host.send("pick")), 14);
         add(page, hint("Las canciones se guardan en este teléfono para escuchar sin conexión. Desinstalar Surco elimina sus copias."), 10);
-        TextView credit = hint("SURCO   1.8.0   /   RUST + OPUS");
+        TextView credit = hint("SURCO   1.8.1   /   RUST + OPUS");
         credit.setGravity(Gravity.CENTER);
         add(page, credit, 26);
         if (state != null) update(state);

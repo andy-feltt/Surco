@@ -17,7 +17,7 @@
     });
   }
   try { assign(JSON.parse(localStorage.getItem(key)) || {}); } catch (_) {}
-  let art='', playing=false, dialog, panel, preview, tint=[229,155,93];
+  let art='', playing=false, dialog, panel, preview, tint=[152,152,152], lastPalette="";
   const svgNS='http://www.w3.org/2000/svg';
   function group(parent,markup) {
     const g=document.createElementNS(svgNS,'g');
@@ -121,44 +121,83 @@
       '<circle r="59" fill="#b2bdc7" stroke="#747f81" stroke-width="2"/><image class="art-photo" x="-59" y="-59" width="118" height="118" clip-path="url(#cdSticker)" preserveAspectRatio="xMidYMid slice"/>'+
       '<circle r="31" fill="#d9e4e9" stroke="#6a6c76" stroke-width="3"/><circle r="17" fill="#7e8794" stroke="#fff" stroke-width="3"/></g></g></svg>';
   }
+  // Agrupar por matiz mantiene juntos los reflejos y las sombras de un mismo
+  // color. Un marco negro o un fondo blanco no desplazan al color de la portada.
+  function coverTone(pixels) {
+    const bins=Array.from({length:24},()=>[0,0,0,0]);
+    for (let i=0;i<pixels.length;i+=4) {
+      if (pixels[i+3]<150) continue;
+      const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+      const top=Math.max(r,g,b), range=top-Math.min(r,g,b);
+      if (top<41 || range<21 || range<top*.12) continue;
+      const hue=top===r?(g-b)/range:top===g?2+(b-r)/range:4+(r-g)/range;
+      const center=Math.round(hue*4)+24;
+      for (let offset=-1;offset<=1;offset++) {
+        const bin=bins[(center+offset)%24];
+        const weight=range*range*top*(offset===0?1:.38);
+        bin[0]+=weight; bin[1]+=r*weight; bin[2]+=g*weight; bin[3]+=b*weight;
+      }
+    }
+    const best=bins.reduce((a,b)=>a[0]>=b[0]?a:b);
+    if (best[0]<255*255*255*.6) return [152,152,152];
+    const rgb=best.slice(1).map(v=>v/best[0]);
+    const peak=Math.max(...rgb), spread=peak-Math.min(...rgb);
+    const saturation=Math.min(.95,spread/peak*1.13);
+    return rgb.map(v=>Math.round(245*(1-saturation*(peak-v)/spread)));
+  }
+  function luminance(rgb) {
+    const linear=rgb.map(v=>v<=10?v/3294.6:Math.pow((v/255+.055)/1.055,2.4));
+    return .2126*linear[0]+.7152*linear[1]+.0722*linear[2];
+  }
   function palette() {
     const dark=tv || root.classList.contains('dark') || config.oled;
-    const value=(to,ratio)=>tint.map(v=>Math.round((1-ratio)*v+ratio*to)).join(',');
-    root.style.setProperty('--surco-ink','rgb('+value(dark?255:0,dark ? .48 : .47)+')');
-    root.style.setProperty('--surco-wash','rgb('+value(dark?19:248,dark ? .70 : .76)+')');
-    root.style.setProperty('--surco-tint','rgba('+value(dark?35:255,.2)+',.23)');
+    const stamp=[dark,config.dynamic,tint].join('/');
+    if (stamp===lastPalette) return;
+    lastPalette=stamp;
+    const paper=dark?[21,22,25]:[233,233,233];
+    const mix=(a,b,x)=>a.map((v,i)=>Math.round(v+(b[i]-v)*x));
+    const put=(key,rgb)=>root.style.setProperty('--surco-'+key,'rgb('+rgb.join(',')+')');
+    // Limitar por luminosidad real, para que un amarillo y un violeta puedan
+    // destacar sobre el mismo texto sin lavar el color de las portadas oscuras.
+    let strength=dark ? .46 : .40;
+    while (strength>.10) {
+      const l=luminance(mix(paper,tint,strength));
+      if (dark?l<=.077:l>=.50) break;
+      strength-=.02;
+    }
+    const surface=x=>mix(paper,tint,strength*x);
+    const contrast=dark?[255,255,255]:[0,0,0];
+    let amount=dark ? .18 : .12;
+    let ink=mix(tint,contrast,amount);
+    while (amount<1 && (dark?luminance(ink)<.54:luminance(ink)>.068)) {
+      amount+=.02;
+      ink=mix(tint,contrast,amount);
+    }
+    put('ink',ink);
+    put('wash',surface(1));
+    put('shade',surface(.50));
+    put('tint',surface(.62));
+    put('surface',surface(.13));
   }
   function pickColor(url) {
-    // El tamaño de muestra es fijo. Cada grupo de color se pondera por saturación y presencia.
-    const fallback={'demo1.jpg':[233,103,49],'demo2.jpg':[130,98,214],'demo3.jpg':[202,139,64]};
-    tint=fallback[url.split('/').pop()] || [142,158,178];
-    palette();
-    if (!url || /disc\.svg$/.test(url)) return;
+    // Algunas versiones de webOS aíslan los recursos del lienzo.
+    const fallback={'demo1.jpg':[245,58,12],'demo2.jpg':[107,62,245],'demo3.jpg':[245,133,46]};
+    const neutral=[152,152,152];
+    const backup=fallback[url.split('/').pop()] || neutral;
+    const use=color=>{if (url===art && config.dynamic) {tint=color;palette();}};
+    if (!url || /disc\.svg$/.test(url)) { use(neutral); return; }
     const img=new Image();
     img.onload=()=>{
-      if (url!==art) return;
+      if (url!==art || !config.dynamic) return;
       try {
         const canvas=document.createElement('canvas');
         canvas.width=canvas.height=32;
         const g=canvas.getContext('2d');
         g.drawImage(img,0,0,32,32);
-        const pixels=g.getImageData(0,0,32,32).data;
-        const seen={};
-        let best=null;
-        for (let i=0;i<pixels.length;i+=4) {
-          if (pixels[i+3]<150) continue;
-          const r=pixels[i],green=pixels[i+1],b=pixels[i+2];
-          const top=Math.max(r,green,b), bottom=Math.min(r,green,b);
-          if (top<46 || bottom>235) continue;
-          const k=(r>>5)*64+(green>>5)*8+(b>>5);
-          const c=seen[k] || (seen[k]={sum:[0,0,0],score:0,n:0});
-          c.n++; c.sum[0]+=r; c.sum[1]+=green; c.sum[2]+=b;
-          c.score+=.06+(top-bottom)/120;
-          if (!best || c.score>best.score) best=c;
-        }
-        if (best) { tint=best.sum.map(v=>Math.round(v/best.n)); palette(); }
-      } catch (_) { /* Los recursos de archivo de algunas TV aíslan el lienzo. */ }
+        use(coverTone(g.getImageData(0,0,32,32).data));
+      } catch (_) { use(backup); }
     };
+    img.onerror=()=>use(backup);
     img.src=url;
   }
   function showArt() {

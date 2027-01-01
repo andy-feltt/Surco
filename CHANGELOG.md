@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## [1.8.1](https://github.com/andy-feltt/Surco/releases/tag/v1.8.1)
+
+- **Colores de la portada** distingue mejor los tonos vivos de cada canción, incluso en ilustraciones oscuras. El fondo, el artista y los controles se adaptan al tema claro u oscuro. En OLED, el fondo sigue negro.
+- La selección en la biblioteca de Windows y LG también toma el color de la portada. El mando de LG conserva su aro de enfoque.
+- Esta actualización visual sigue usando el servidor 1.8.0.
+
 ## [1.8.0](https://github.com/andy-feltt/Surco/releases/tag/v1.8.0)
 
 - El historial de escucha muestra horas, minutos, horarios, artistas y géneros, pistas más reproducidas y más saltadas, evolución por mes y resultados por dispositivo. Los totales de cada equipo se actualizan por versión para evitar duplicados.

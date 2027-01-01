@@ -29,7 +29,7 @@ public final class MainActivity extends Activity {
     private FrameLayout content,mini;
     private LinearLayout root;
     private EditText search;
-    private TextView miniTitle,miniArtist;
+    private TextView miniTitle,miniArtist,brand;
     private ImageView cover,miniPlay;
     private View progress, appHeader;
     private String page="",previous="player";
@@ -83,13 +83,15 @@ public final class MainActivity extends Activity {
     void appearanceChanged(){
         int accent=appearance.accent();
         progress.setBackgroundColor(accent);
-        if(appearance.dynamic&&!ui.oled&&appearance.art!=null){
+        brand.setTextColor(accent);
+        miniPlay.setColorFilter(accent);
+        CoverPalette colors=appearance.background();
+        if(colors!=null){
             root.setBackground(new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{appearance.tinted(.19f),appearance.tinted(.09f),ui.paper}));
+                new int[]{colors.wash,colors.shade,ui.paper}));
         }else root.setBackgroundColor(ui.paper);
-        mini.setBackgroundColor(ui.oled?ui.paper:appearance.dynamic&&appearance.art!=null?
-                appearance.tinted(.14f):ui.panel);
+        mini.setBackgroundColor(colors!=null?colors.tint:ui.panel);
         player.refreshStyle();
     }
 
@@ -163,7 +165,7 @@ public final class MainActivity extends Activity {
     private LinearLayout header(){
         LinearLayout row=ui.row();row.setPadding(side(),dp(3),side()-dp(9),0);
         boolean small=getResources().getConfiguration().screenWidthDp<380;
-        TextView brand=ui.label("SURCO",small?14:16);
+        brand=ui.label("SURCO",small?14:16);
         brand.setTypeface(ui.press);brand.setLetterSpacing(-.045f);brand.setOnClickListener(v->go("player"));
         brand.setPadding(0,dp(4),dp(small?10:16),0);row.addView(brand,-2,-1);
         LinearLayout pill=ui.row();

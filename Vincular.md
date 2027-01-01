@@ -1,15 +1,15 @@
-# Surco 1.8.0 · Música, favoritas y letras en Windows, Android y LG
+# Surco 1.8.1 · Música, favoritas y letras en Windows, Android y LG
 
 ## Actualizar
 
 Elige un solo paquete según los equipos que vayas a usar.
 
-- **Surco-1.8.0-Windows-Android.zip** incluye el reproductor y el servidor de Windows y la aplicación para Android.
-- **Surco-1.8.0-Windows-Android-LG.zip** incluye todo lo anterior y añade la aplicación para LG con webOS TV 6 o posterior. Sigue la guía incluida en la carpeta `tv/Instalar.md` de ese paquete.
+- **Surco-1.8.1-Windows-Android.zip** incluye el reproductor y el servidor de Windows y la aplicación para Android.
+- **Surco-1.8.1-Windows-Android-LG.zip** incluye todo lo anterior y añade la aplicación para LG con webOS TV 6 o posterior. Sigue la guía incluida en la carpeta `tv/Instalar.md` de ese paquete.
 
 Extrae el ZIP completo en una carpeta nueva. Cierra las versiones anteriores de Surco y su servidor. Abre **SurcoPC/Surco.exe** en Windows. Para actualizar la TV, vuelve a ejecutar **tv/Instalar en LG.cmd** desde esta nueva carpeta.
 
-Windows, Android, LG y el servidor comparten la versión **1.8.0**. En el teléfono, instala **Surco.apk** sobre la versión anterior para mantener tus canciones. Desinstalarla borraría los datos locales.
+Las aplicaciones **1.8.1** para Windows, Android y LG incluyen los nuevos colores de portada y son compatibles con el servidor **1.8.0**. En el teléfono, instala **Surco.apk** sobre la versión anterior para mantener tus canciones. Desinstalarla borraría los datos locales.
 
 ## Vincular Android por QR
 
@@ -107,7 +107,7 @@ Quitar una pista solo elimina la copia del dispositivo en el que la quitaste. Si
 
 ## Vincular un televisor LG con la PC
 
-1. Conecta la TV y la PC a la misma red privada de confianza. Puedes hacerlo sin teléfono. En Surco 1.8.0 para Windows, activa **Ajustes → Sincronización con Android y TV → Sincronizar biblioteca**. Si ya vinculaste Android, usa la misma dirección y clave.
+1. Conecta la TV y la PC a la misma red privada de confianza. Puedes hacerlo sin teléfono. En Surco 1.8.1 para Windows, activa **Ajustes → Sincronización con Android y TV → Sincronizar biblioteca**. Si ya vinculaste Android, usa la misma dirección y clave.
 2. Abre Surco en la TV y elige **Vincular PC**. Escribe la dirección completa que muestra Windows, con el puerto, y la clave de 12 caracteres. Pulsa **Conectar**.
 3. En **Biblioteca**, elige una canción con las flechas del mando y pulsa **OK** para escucharla. El corazón comparte tus favoritas. El icono de diálogo muestra la letra. En **Ajustes de letra** puedes ajustar los tiempos o pulsar **Cambiar · LRCLIB** para buscar otra letra. Confirma con **OK** la versión que quieras compartir.
 
@@ -125,6 +125,6 @@ Para un fondo negro, selecciona **Ajustes → Tema → OLED** en Android, **Negr
 
 Comprueba que Surco esté abierto en la PC y que la dirección siga coincidiendo. Si cambiaste la clave, vuelve a escanear el QR. Si Windows pide permisos de red, limita el acceso a tu red privada. No expongas el puerto 8787 a Internet. El servidor utiliza HTTP sin cifrar. Quien tenga acceso a la red y conozca la clave podrá acceder a los archivos compartidos.
 
-En la TV, abre **Vincular PC** y comprueba la dirección y la clave. Si la TV muestra la biblioteca pero falla el audio, prueba **Marea baja**. Es una muestra guardada en el televisor. Si funciona, prueba una pista importada desde Windows. Comprueba que la PC y la TV ejecuten la versión 1.8.0 y que Windows tenga FFmpeg con `libmp3lame`.
+En la TV, abre **Vincular PC** y comprueba la dirección y la clave. Si la TV muestra la biblioteca pero falla el audio, prueba **Marea baja**. Es una muestra guardada en el televisor. Si funciona, prueba una pista importada desde Windows. Comprueba que la PC y la TV ejecuten la versión 1.8.1 y que Windows tenga FFmpeg con `libmp3lame`.
 
 Encontrarás más información en la guía de Windows. Está en `SurcoPC/LEEME.md` dentro del ZIP y en `pc/LEEME.md` en el repositorio.
