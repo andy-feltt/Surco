@@ -8,7 +8,9 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="pc.css">
 <link rel="stylesheet" href="personalizar.css">
+<link rel="stylesheet" href="liquid.css">
 <link rel="stylesheet" href="escucha.css">
+<link rel="stylesheet" href="glass.css">
 <script src="icons.js" defer></script>
 <script src="personalizar.js" defer></script>
 <script src="escucha.js" defer></script>
@@ -17,14 +19,19 @@
 <body>
 <div id="app">
   <header>
-    <button class="brand" data-go="library" title="Biblioteca" aria-label="Surco, biblioteca"><i data-icon="disc"></i>SURCO</button>
-    <label id="searchBox"><i data-icon="search"></i><input id="search" type="search" maxlength="160" placeholder="Buscar canción, artista o álbum" autocomplete="off" aria-label="Buscar canción, artista o álbum"><kbd>Ctrl F</kbd></label>
+    <button class="brand" data-go="library" title="Biblioteca" aria-label="Surco, biblioteca"><i data-icon="surco"></i>surco</button>
     <nav>
-      <button class="navBtn" data-go="library" title="Todas las canciones"><i data-icon="library"></i>Biblioteca</button>
-      <button class="navBtn" data-go="downloads" title="Descargar música"><i data-icon="download"></i>Descargas<i id="busy" hidden></i></button>
-      <button class="icon" data-go="listening" aria-label="Estadísticas" title="Estadísticas de escucha">
+      <div class="destinations">
+      <button class="navBtn" data-go="solo" aria-label="Sonando" title="Reproductor"><i data-icon="disc"></i>Sonando</button>
+      <button class="navBtn" data-go="library" aria-label="Biblioteca" title="Todas las canciones"><i data-icon="library"></i>Biblioteca</button>
+      <button class="navBtn" data-go="listening" aria-label="Estadísticas" title="Estadísticas de escucha">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v17h18M8 16v-5m5 5V4m5 12V8"/></svg>
+        Estadísticas
       </button>
+      <button class="navBtn" data-go="downloads" aria-label="Descargas" title="Descargar música"><i data-icon="download"></i>Descargas<i id="busy" hidden></i></button>
+      </div>
+      <div class="appTools">
+      <label id="searchBox" title="Buscar (Ctrl + F)"><i data-icon="search"></i><input id="search" type="search" maxlength="160" placeholder="Buscar música" autocomplete="off" aria-label="Buscar canción, artista o álbum"><kbd>Ctrl F</kbd></label>
       <button class="icon" data-go="settings" aria-label="Ajustes" title="Ajustes" data-icon="settings"></button>
       <div class="windowTools" role="group" aria-label="Vista">
         <button class="icon" id="panelToggle" aria-controls="right" aria-expanded="true" aria-keyshortcuts="B" aria-label="Ocultar biblioteca"></button>
@@ -32,6 +39,7 @@
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 9V5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h4"/><rect x="11" y="12" width="11" height="9" rx="1.5"/></svg>
         </button>
         <button class="icon" id="fullscreenToggle" aria-pressed="false" aria-keyshortcuts="F11" aria-label="Pantalla completa"></button>
+      </div>
       </div>
     </nav>
   </header>
@@ -155,6 +163,7 @@
           </div>
         </section>
         <div class="track-meta">
+          <div class="nowCaption"><i data-icon="levels"></i><span id="album"></span></div>
           <div class="line"><h1 id="title"></h1><button class="icon" id="like" data-act="favorite" aria-label="Marcar como favorita" data-icon="heart"></button></div>
           <div class="line"><span id="artist"></span>
             <button id="queue" data-go="queueList" aria-label="Cola de reproducción" title="Ver cola de reproducción"><i data-icon="queue"></i><span id="ordinal"></span></button>
@@ -162,16 +171,20 @@
         </div>
         <div class="timeline">
           <time id="elapsed">0:00</time>
-          <label class="wave"><div id="bars"></div><input id="seek" type="range" min="0" max="1" value="0" aria-label="Posición de reproducción"></label>
+          <label class="wave">
+            <span class="waveBars" aria-hidden="true"></span>
+            <input id="seek" type="range" min="0" max="1" value="0" aria-label="Posición de reproducción">
+          </label>
           <time id="duration">0:00</time>
         </div>
+        <button class="openPlayer btn primary" data-go="solo">Ver reproductor</button>
       </div>
     </section>
 
 
     <div id="right">
     <section class="screen page" id="library">
-      <div class="line"><h1>Canciones</h1>
+      <div class="line"><h1>Biblioteca</h1>
         <button class="btn primary" data-act="pick" title="Importar archivos Opus (Ctrl + O)"><i data-icon="folder"></i>Importar</button>
       </div>
       <div class="toolbar">
@@ -198,10 +211,13 @@
       <div class="line"><h1>Descargas</h1><button class="icon" data-act="closePanel" data-icon="close" aria-label="Cerrar descargas"></button></div>
       <div class="connection"></div>
       <label class="caption" for="url">Enlace de canción o playlist</label>
-      <input class="field" type="url" id="url" maxlength="2048" placeholder="YouTube, YouTube Music o Spotify" autocomplete="off" spellcheck="false" enterkeyhint="done">
-      <button class="btn primary" data-act="download" id="download"><i data-icon="download"></i>Descargar en Opus</button>
+      <div class="downloadEntry">
+        <input class="field" type="url" id="url" maxlength="2048" placeholder="YouTube, YouTube Music o Spotify" autocomplete="off" spellcheck="false" enterkeyhint="done">
+        <button class="btn primary" data-act="download" id="download"><i data-icon="download"></i>Descargar en Opus</button>
+      </div>
       <p class="hint">Para enlaces de Spotify, Surco busca en YouTube por título y artista. Pueden variar o faltar pistas. Descarga solo música que tengas permiso de guardar.</p>
       <div id="job" hidden aria-live="polite"></div>
+      <div id="recentDownloads" hidden><h2>Descargas recientes</h2><div id="downloadRows"></div></div>
       <button class="btn" id="savedSongs" data-act="downloaded"><i data-icon="library"></i>Ver música descargada</button>
     </section>
 
@@ -241,6 +257,8 @@
 
     <section class="screen page" id="settings" hidden>
       <div class="line"><h1>Ajustes</h1><button class="icon" data-act="back" aria-label="Cerrar ajustes" data-icon="close"></button></div>
+      <div class="preferences">
+      <div class="prefCard prefLook">
       <div class="line appearance"><h2>Tema</h2>
         <div class="themes" role="group" aria-label="Tema de Surco">
           <button data-theme="light">Claro</button>
@@ -249,6 +267,8 @@
         </div>
       </div>
       <div id="styleSettings"></div>
+      </div>
+      <div class="prefCard prefLink">
       <h2>Sincronización con Android y TV</h2>
       <p class="hint">Comparte canciones, favoritas, letras, ajustes de tiempo y estadísticas. Usa solo una red privada de confianza. La conexión local funciona por HTTP sin cifrar.</p>
       <button class="setting" id="linkToggle" data-act="linkToggle" role="switch" aria-checked="false"><i data-icon="pc"></i>Sincronizar biblioteca <b id="switchState">No</b><span class="switch"></span></button>
@@ -270,6 +290,8 @@
       <h2>Descargas de esta PC</h2>
       <div class="connection"></div>
       <p class="hint">Este servicio privado gestiona tus descargas aunque la sincronización esté desactivada.</p>
+      </div>
+      <div class="prefCard prefSound">
       <h2>Reproducción</h2>
       <div class="fadeControl">
         <label for="crossfade"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 6c10 0 10 12 20 12M2 18c10 0 10-12 20-12"/></svg>Crossfade <output id="fadeValue" for="crossfade"></output></label>
@@ -278,11 +300,15 @@
         <div class="fadeScale" aria-hidden="true"><span>0 s</span><span>3 s</span><span>6 s</span><span>9 s</span><span>12 s</span></div>
       </div>
       <button class="setting" data-act="repeat"><i data-icon="repeat"></i>Repetir <b id="repeat"></b></button>
-      <button class="setting" data-act="motion"><i data-icon="disc"></i>Girar vinilo <b id="motion"></b></button>
+      <button class="setting" data-act="motion"><i data-icon="disc"></i>Girar disco <b id="motion"></b></button>
+      </div>
+      <div class="prefCard prefFiles">
       <h2>Biblioteca</h2>
       <div class="setting"><i data-icon="storage"></i><span id="stats"></span></div>
       <button class="btn" data-act="openLibrary"><i data-icon="folder"></i>Abrir carpeta de música</button>
       <p class="hint">Las canciones se guardan en esta PC. Puedes escucharlas sin conexión.</p>
+      </div>
+      <div class="prefCard prefKeys">
       <h2>Atajos de teclado</h2>
       <div class="keys"><span>Pausa o reproducción</span><kbd>Espacio</kbd>
       <span>Anterior y siguiente</span><kbd>Ctrl + ← / →</kbd>
@@ -296,13 +322,15 @@
       <span>Salir de pantalla completa</span><kbd>Esc</kbd>
       <span>Importar música</span><kbd>Ctrl + O</kbd>
       <span>Buscar</span><kbd>Ctrl + F</kbd></div>
-      <p class="credits">SURCO &nbsp; 1.8.1 &nbsp; / &nbsp; RUST + OPUS</p>
+      </div>
+      </div>
+      <p class="credits">Surco &nbsp; 1.9.0 &nbsp; / &nbsp; Rust + Opus</p>
     </section>
     </div>
   </main>
   <footer id="mini">
-    <div id="progress"></div>
-    <button class="current" data-act="info" aria-label="Detalles de la canción actual"><img id="miniArt" alt=""><span><strong id="miniTitle"></strong><small id="miniArtist"></small></span></button>
+    <button class="current" data-act="info" aria-label="Volver al reproductor"><img id="miniArt" alt=""><span><strong id="miniTitle"></strong><small id="miniArtist"></small></span></button>
+    <button id="upNext" data-act="showQueue"><img id="nextArt" alt=""><span><small id="nextCaption"></small><strong id="nextTitle"></strong></span></button>
     <div class="floatTools">
       <button id="floatLike" class="icon" data-act="favorite" data-icon="heart" aria-label="Añadir a favoritas"></button>
       <button id="floatExpand" class="icon" aria-label="Volver al reproductor" title="Volver al reproductor (Esc)">
@@ -310,13 +338,20 @@
       </button>
       <button id="floatClose" class="icon" aria-label="Cerrar Surco" data-icon="close"></button>
     </div>
-    <div class="floatTimeline"><time id="floatTime"></time><input id="floatSeek" type="range" min="0" max="1" value="0" step="1" aria-label="Posición de la canción"><time id="floatDuration"></time></div>
+    <div class="floatTimeline">
+      <time id="floatTime"></time>
+      <label class="wave">
+        <span class="waveBars" aria-hidden="true"></span>
+        <input id="floatSeek" type="range" min="0" max="1" value="0" aria-label="Posición de la canción">
+      </label>
+      <time id="floatDuration"></time>
+    </div>
     <div class="transport" role="group" aria-label="Controles de reproducción">
-      <button class="icon" id="cycle" data-act="repeat" data-icon="repeat" aria-label="Repetir"></button>
+      <button class="icon" id="shuffle" data-act="shuffle" data-icon="shuffle" aria-label="Aleatorio"></button>
       <button class="icon" data-act="prev" data-icon="prev" aria-label="Anterior"></button>
       <button class="icon play" data-act="toggle" data-icon="play" aria-label="Reproducir"></button>
       <button class="icon" data-act="next" data-icon="next" aria-label="Siguiente"></button>
-      <button class="icon" id="shuffle" data-act="shuffle" data-icon="shuffle" aria-label="Aleatorio"></button>
+      <button class="icon" id="cycle" data-act="repeat" data-icon="repeat" aria-label="Repetir"></button>
     </div>
     <div class="volume">
       <button class="icon" id="lyricToggle" aria-controls="lyrics" aria-pressed="false" aria-keyshortcuts="L" aria-label="Mostrar letra" title="Mostrar letra (L)" disabled>

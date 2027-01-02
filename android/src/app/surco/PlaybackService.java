@@ -569,7 +569,7 @@ public final class PlaybackService extends Service {
         session.setMetadata(metadata.build());
         updateSession();
         Notification.Builder builder = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(android.R.drawable.ic_media_play)
+                .setSmallIcon(getResources().getIdentifier("icon_mark", "drawable", getPackageName()))
                 .setContentTitle(title).setContentText(artist)
                 .setContentIntent(open).setOnlyAlertOnce(true)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)

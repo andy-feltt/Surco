@@ -98,6 +98,11 @@ fn opus_metadata_and_pcm() {
     assert_eq!(waveform.len(), 34);
     assert!(waveform.contains(&json!(100)));
     assert_ne!(waveform[0], waveform[10]);
+    let shared = cmd(&mut l, "sync_export");
+    for track in state["tracks"].as_array().unwrap() {
+        let id = track["id"].as_str().unwrap();
+        assert_eq!(shared["tracks"][id]["wave"], track["wave"]);
+    }
 }
 #[test]
 fn sort_search_and_filter() {

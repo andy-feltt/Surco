@@ -140,11 +140,13 @@ let browser;
  const transport=async()=>assert(await page.evaluate(()=>{
    const mini=document.querySelector('#mini'),bar=mini.getBoundingClientRect();
    const buttons=['[data-act=prev]','[data-act=toggle]:not(#deck)','[data-act=next]','#cycle','#shuffle','#lyricToggle'];
-   if(!buttons.every(q=>document.querySelectorAll(q).length===1&&mini.querySelector(q)))return false;
+   const full=document.body.classList.contains('showcase');
+   if(!buttons.every(q=>document.querySelectorAll(q).length===1&&
+     document.querySelector((full&&q!=='#lyricToggle'?'#stage ':'#mini ')+q)?.offsetWidth))return false;
    const controls=[...mini.querySelectorAll('button,input')].filter(b=>b.offsetWidth).map(b=>b.getBoundingClientRect()).sort((a,b)=>a.left-b.left);
    return controls.every((r,i)=>r.width>0&&r.height>0&&r.top>=bar.top&&r.bottom<=bar.bottom&&
      r.left>=0&&r.right<=innerWidth&&(!i||controls[i-1].right<=r.left+1));
- }),'Controles únicos y visibles en la barra inferior a '+page.viewportSize().width+' px');
+ }),'Controles únicos y visibles a '+page.viewportSize().width+' px');
  const inlineLyrics=async()=>assert(await page.evaluate(()=>{
    const css=getComputedStyle(document.querySelector('#lyrics'));
    return css.backgroundColor==='rgba(0, 0, 0, 0)'&&css.backgroundImage==='none'&&css.boxShadow==='none'&&
@@ -155,8 +157,63 @@ let browser;
    await page.waitForSelector('#deck');
    await page.waitForSelector('#lyricToggle[aria-pressed=false]');
  };
+ const checkWave=async()=>{
+   assert(await page.evaluate(()=>{
+     const timeline=document.querySelector(document.body.classList.contains('floating')?'.floatTimeline':'.timeline');
+     const bars=timeline.querySelector('.waveBars'),seek=timeline.querySelector('input');
+     const visible=bars.getBoundingClientRect(),hit=seek.getBoundingClientRect();
+     const filled=parseFloat(bars.style.getPropertyValue('--at'));
+     return visible.height>12&&Math.abs(hit.width-visible.width)<1&&hit.height>=visible.height&&
+       current.wave.length===34&&bars.children.length===current.wave.length&&
+       [...bars.children].every((b,i)=>parseFloat(b.style.height)===current.wave[i]&&b.offsetWidth>1)&&
+       getComputedStyle(bars).maskImage!=='none'&&Math.abs(filled-100*seek.value/seek.max)<.01;
+   }),'Onda de la pista, posición y área interactiva a '+page.viewportSize().width+' px');
+ };
  await transport();
  await snap('Inicio');
+ await click('#search');
+ await click('nav [data-go=solo]');
+ await page.waitForSelector('body.showcase #stage .transport');
+ assert.equal(await page.getAttribute('#upNext','data-id'),'demo2');
+ await click('#upNext');await page.waitForFunction(()=>state.current==='demo2'&&state.playing);
+ await page.evaluate(()=>onSurco({type:'time',position:33000}));
+ await page.mouse.move(0,0);
+ for(const [width,height] of [[730,530],[848,611],[1366,645],[1920,990],[1140,800]]){
+   await page.setViewportSize({width,height});
+   await transport();
+   await checkWave();
+   assert(await page.evaluate(()=>{
+     const stage=document.querySelector('#stage'),disc=stage.querySelector('#deck').getBoundingClientRect();
+     return Math.abs(disc.width-disc.height)<1&&stage.scrollWidth<=stage.clientWidth+1&&stage.scrollHeight<=stage.clientHeight+1&&
+       getComputedStyle(document.querySelector('#player')).backgroundImage==='none'&&
+       [...stage.querySelectorAll('.transport button')].every(b=>b.offsetWidth&&b.getBoundingClientRect().right<=innerWidth);
+   }),'Liquid Glass en Sonando a '+width);
+ }
+ await snap('Sonando');
+ const wave=await page.locator('#seek').boundingBox();
+ const point=f=>page.mouse.move(wave.x+wave.width*f,wave.y+wave.height/2);
+ await point(.8);await page.mouse.down();await point(.25);
+ await page.waitForFunction(()=>seeking);
+ await checkWave();
+ await page.mouse.up();
+ await page.waitForFunction(()=>!seeking&&Math.abs(state.position/current.duration-.25)<.01);
+ await page.keyboard.press('ArrowRight');
+ await page.waitForFunction(()=>Math.abs((state.position-5000)/current.duration-.25)<.01);
+ await page.evaluate(()=>onSurco({type:'time',position:33000}));
+ await click('nav [data-go=library]');await snap('Biblioteca-Orbita');
+ await checkWave();
+ await click('.openPlayer');await page.waitForSelector('body.showcase #stage .transport');
+ await click('#miniToggle');await page.waitForSelector('body.floating #mini .transport');
+ await click('#floatExpand');await page.waitForSelector('body.showcase #stage .transport');
+ await click('#stage [data-act=next]');await page.waitForFunction(()=>state.current==='demo3');
+ assert.equal(await page.getAttribute('#upNext','data-act'),'showQueue');
+ await click('#upNext');await page.waitForSelector('#queueList .row');
+ await click('#queueList [data-act=closePanel]');await page.waitForSelector('body.showcase #stage .transport');
+ await click('#stage [data-act=prev]');await page.waitForFunction(()=>state.current==='demo2');
+ await click('#stage [data-act=prev]');await page.waitForFunction(()=>state.current==='demo1');
+ await click('#stage .play');await page.waitForFunction(()=>!state.playing);
+ await click('nav [data-go=library]');
+ await transport();
  // Comprobar los colores que realmente se pintan, también si una regla del tema
  // se impone sobre los estilos derivados de la portada.
  const palette=async name=>{
@@ -181,9 +238,15 @@ let browser;
        return Math.max(a/b,b/a);
      };
      const button=pixel(play.left+6,play.top+play.height/2);
+     // En Liquid Glass el color depende del recorte de la imagen. Muestrear
+     // el fondo libre a ambos lados, sin tomar píxeles del texto o del disco.
+     const chroma=rgb=>Math.max(...rgb)-Math.min(...rgb);
+     const samples=[];
+     for(let y=player.top;y<player.bottom;y+=24)samples.push(pixel(6,y),pixel(image.width-6,y));
+     const wash=samples.sort((a,b)=>chroma(b)-chroma(a))[0];
      return {
-       wash:pixel(player.left+18,player.top+20),accent:ink('.row.now strong'),button,
-       artist:contrast('#artist',pixel(chip.left+8,chip.top+chip.height/2)),
+       wash,accent:ink('.row.now .num'),button,
+       artist:contrast('#artist',pixel(chip.left-3,chip.top+chip.height/2)),
        selected:contrast('.row.now strong',pixel(row.left+8,row.top+row.height/2)),
        control:contrast('#mini .play',button)
      };
@@ -192,7 +255,10 @@ let browser;
  const chroma=rgb=>Math.max(...rgb)-Math.min(...rgb);
  const legible=colors=>assert(colors.artist>=4.5&&colors.selected>=4.5&&colors.control>=4.5&&chroma(colors.button)>=40,
    'Contraste de artista, fila seleccionada y control de reproducción '+JSON.stringify(colors));
- const neutral=()=>page.locator('#player').evaluate(el=>getComputedStyle(el).background);
+ await page.waitForSelector('#deck[data-player=liquid] .liquidDisc');
+ assert(await page.locator('html.surco-dynamic').count());
+ const neutral=()=>page.locator('#app').evaluate(el=>getComputedStyle(el,'::before').backgroundImage);
+ await page.evaluate(()=>window.SurcoStyle.set({dynamic:false}));
  const original=await neutral();
  await page.evaluate(()=>window.SurcoStyle.set({dynamic:true}));
  const swatches=[];
@@ -220,7 +286,7 @@ let browser;
  assert.deepEqual(oled.wash,[0,0,0]);
  legible(oled);
  assert(chroma(oled.accent)>=40,'OLED mantiene el acento');
- await page.evaluate(()=>window.SurcoStyle.reset());
+ await page.evaluate(()=>window.SurcoStyle.set({dynamic:false,oled:false}));
  await click('nav [data-go=settings]');await click('[data-theme=dark]');await click('nav [data-go=library]');
  assert.equal(await neutral(),original,'El fondo se restablece al desactivar los colores de la portada');
  await click('.play');await page.waitForFunction(()=>!state.playing);
@@ -267,6 +333,7 @@ let browser;
  await gesture('#deck',0,0,660);
  await page.waitForSelector('#styleDialog');
  const chooseStyle=(key,value)=>click('#styleDialog [data-choice="'+key+'"][data-value="'+value+'"]');
+ await chooseStyle('player','turntable');
  for(const [key,list] of [['base',['classic','modern','minimal','metal','wood']],['vinyl',['black','white','clear','rainbow','art','red']]]){
    for(const value of list){
      await chooseStyle(key,value);
@@ -292,10 +359,11 @@ let browser;
  await click('#editStyle');
  await click('#styleOLED');
  assert.equal(await page.locator('#player').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(0, 0, 0)');
- for(const [mode,selector] of [['cassette','.surcoTape'],['cd','.surcoCD'],['cover','.albumPhoto']]){
+ for(const [mode,selector] of [['liquid','.liquidDisc'],['cassette','.surcoTape'],['cd','.surcoCD'],['cover','.albumPhoto']]){
    await chooseStyle('player',mode);
    await page.waitForSelector('#styleMock '+selector);
-   assert(await page.locator('#deck '+selector).isVisible());
+   assert.equal(await page.getAttribute('#deck','data-player'),mode);
+   assert(await page.locator('#styleMock '+selector).isVisible());
  }
  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('surco.appearance.v1'))),
    {player:'cover',base:'wood',vinyl:'red',dynamic:true,label:true,oled:true});
@@ -303,6 +371,7 @@ let browser;
  await chooseStyle('player','turntable');
  await snap('Personalizar-Compacto');
  await click('#styleReset');
+ await page.waitForSelector('html.surco-dynamic #styleMock[data-player=liquid] .liquidDisc');
  await page.setViewportSize({width:1140,height:800});
  await page.keyboard.press('Escape');await page.waitForSelector('#styleDialog',{state:'hidden'});
  await click('[data-go=library]');
@@ -347,6 +416,7 @@ let browser;
  await click('#mini .play');await page.waitForFunction(()=>state.playing);
  await click('#floatSeek');
  await page.waitForFunction(()=>state.position>30000);
+ await checkWave();
  await page.mouse.move(0,0);await snap('Flotante');
  await click('#floatExpand');await page.waitForSelector('body:not(.floating) #deck');
  assert(await page.evaluate(()=>state.position>30000&&state.playing&&document.body.dataset.pinned==='false'));
@@ -397,6 +467,7 @@ let browser;
  await page.mouse.move(705,50);
  await page.waitForTimeout(550);
  await inlineLyrics();
+ await checkWave();
  await lyricTools(false);
  await snap('Letra');
  assert.equal((await page.locator('#lyricToggle').textContent()).trim(),'');
@@ -519,8 +590,8 @@ let browser;
  await click('#songs [data-id="demo1"]');await cue(0);
  await lyricTools(false);
  await click('nav [data-go="settings"]');
- await click('[data-theme=light]');await tick(33604);await cue(6);
- await click('nav [data-go="library"]');await inlineLyrics();await snap('Letra-Claro');
+ await click('[data-theme=light]');await tick(33604);
+ await click('nav [data-go="library"]');await cue(6);await inlineLyrics();await snap('Letra-Claro');
  await click('nav [data-go="settings"]');await click('[data-theme=dark]');
  await click('nav [data-go="library"]');
  // El motor lee la versión aceptada en disco después de emitir lyrics_changed.
@@ -631,6 +702,8 @@ let browser;
      await page.waitForSelector('#job [data-act="resume"]');await click('#downloads [data-act="connect"]');
    }
    await page.waitForSelector('#job [data-act="session"]');
+   await page.waitForSelector('#recentDownloads .choose');
+   assert.deepEqual(await page.locator('#downloadRows .choose').evaluateAll(rows=>rows.map(r=>r.dataset.id).sort()),fixtures);
    await click('#job [data-act="session"]');
    await page.waitForFunction(()=>document.querySelector('#title').textContent==='Órbita');
    if(link===links[0]){
@@ -652,7 +725,7 @@ let browser;
      assert.equal(await page.locator('#lyricSource').textContent(),'Sincronizada · LRCLIB');
      await click('#lyricToggle');await vinyl();
    }
-   await click('#queue');await page.waitForSelector('#queueList .row');
+   await click('#mini [data-go=queueList]');await page.waitForSelector('#queueList .row');
    assert.deepEqual(await page.locator('#queueSongs .choose').evaluateAll(a=>a.map(el=>el.dataset.id)),fixtures);
    await click('nav [data-go="downloads"]');await click('#job [data-act="cancelJob"]');
  }
@@ -662,5 +735,5 @@ let browser;
  await panel(false);
  await page.keyboard.press('Control+f');await panel(true);
  assert.deepEqual(errors,[]);
- console.log('OK · Estadísticas, código QR, gestos, cola editable, minirreproductor flotante, lectura limpia, ajustes de letra, controles inferiores, letra transparente, cambio rápido, biblioteca plegable, pantalla completa, letra sincronizada, crossfade, selección, ajustes, caché, temas, errores, respuestas tardías, estados, búsqueda, favoritos, eliminación, atajos, volumen, listas, recuperación y orden');
+ console.log('OK · Liquid Glass, Sonando, pista siguiente, estadísticas, código QR, gestos, cola editable, minirreproductor flotante, lectura limpia, ajustes de letra, controles inferiores, letra transparente, cambio rápido, biblioteca plegable, pantalla completa, letra sincronizada, crossfade, selección, ajustes, caché, temas, errores, respuestas tardías, estados, búsqueda, favoritos, eliminación, atajos, volumen, listas, recuperación y orden');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{child.stdin.end();await browser?.close()})

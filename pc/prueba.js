@@ -20,6 +20,14 @@ window.addEventListener('DOMContentLoaded',async()=>{
    const vinyl=()=>until(()=>sel('#deck').offsetWidth&&!sel('#lyrics').offsetWidth,'volver al vinilo');
    await document.fonts.ready;
    if(!sel('#miniArt').naturalWidth) await until(()=>sel('#miniArt').naturalWidth>0,'portada');
+   const font=await document.fonts.load('600 16px "DM Sans"');
+   if(!font.length||!sel('#deck[data-player=liquid] .liquidDisc')?.offsetWidth)
+     throw Error('disco o tipografía de Liquid Glass');
+   click('nav [data-go=solo]');
+   await until(()=>sel('#stage .transport')?.offsetWidth&&sel('#upNext').offsetWidth&&
+     sel('#upNext').dataset.id==='demo2'&&sel('#nextArt').naturalWidth,'Sonando y pista siguiente');
+   click('nav [data-go=library]');
+   if(!sel('#mini .transport')?.offsetWidth||!sel('#library').offsetWidth)throw Error('restaurar biblioteca');
    click('#like');
    await until(()=>sel('#like').classList.contains('liked'),'favorita');
    click('[data-filter="favorites"]');
@@ -126,6 +134,6 @@ window.addEventListener('DOMContentLoaded',async()=>{
      click('#deck');
      if(sel('#title').textContent!=='Luz de paso')throw Error('Archivo de prueba incorrecto');
    }
-   result('OK · Estadísticas de audio, QR de vinculación, minirreproductor flotante nativo, cola editable, WebView2, portada, biblioteca, favoritas, filtro, audio Opus silenciado, avance, pausa, letra sincronizada, panel lateral, pantalla completa nativa, restaurar ventana, salto por verso, ajuste persistente, crossfade, importación, temas, vínculo local, ajustes, transferencia local y reproducción de la pista transferida.');
+   result('OK · Liquid Glass, Sonando, estadísticas de audio, QR de vinculación, minirreproductor flotante nativo, cola editable, WebView2, portada, biblioteca, favoritas, filtro, audio Opus silenciado, avance, pausa, letra sincronizada, panel lateral, pantalla completa nativa, restaurar ventana, salto por verso, ajuste persistente, crossfade, importación, temas, vínculo local, ajustes, transferencia local y reproducción de la pista transferida.');
  }catch(e){result('ERROR · '+e.message)}
 });

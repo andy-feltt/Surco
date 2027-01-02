@@ -3,8 +3,10 @@ package app.surco;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.content.res.ColorStateList;
-import android.graphics.Typeface;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
@@ -17,15 +19,19 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -52,9 +58,12 @@ final class NetworkViews {
     private int offset, listOffset;
     private JSONObject summary;
     private JSONArray items = new JSONArray();
-    private LinearLayout notice, progress;
-    private TextView action, repeat, animate, stats;
-    private TextView syncToggle, syncStatus, syncNow;
+    private LinearLayout notice, progress, recent;
+    private JSONArray libraryTracks;
+    private View action;
+    private TextView repeat, stats, connectionPill;
+    private TextView syncStatus, syncNow;
+    private Switch syncToggle, animate, coverColors;
     private SeekBar crossfade;
     private TextView crossfadeValue;
     private boolean adjustingCrossfade;
@@ -89,21 +98,40 @@ final class NetworkViews {
         row.setGravity(Gravity.CENTER_VERTICAL);
         return row;
     }
-    private void bold(TextView v) { v.setTypeface(v.getTypeface(), Typeface.BOLD); }
+    private void bold(TextView v) { v.setTypeface(ui.bold); }
     private TextView hint(String message) {
         TextView text = ui.label(message, 12);
         text.setTextColor(ui.muted);
         text.setLineSpacing(dp(1), 1.09f);
         return text;
     }
-    private LinearLayout page(String heading, String icon, String destination, String description) {
+    private LinearLayout page(String heading, View trailing) {
         LinearLayout column = ui.column();
-        column.setPadding(0, dp(14), 0, dp(32));
+        column.setPadding(0, dp(10), 0, dp(24));
         LinearLayout row = line();
-        flex(row, ui.title(heading, 42));
-        row.addView(ui.icon(icon, description, () -> host.go(destination)), dp(44), dp(44));
+        TextView title = ui.title(heading, 30);
+        title.setSingleLine(true);
+        title.setHorizontallyScrolling(false);
+        title.setAutoSizeTextTypeUniformWithConfiguration(18, 30, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        row.addView(title, new LinearLayout.LayoutParams(0, dp(44), 1));
+        row.addView(trailing);
         add(column, row, 0);
         return column;
+    }
+    private TextView sectionTitle(String name) {
+        TextView title = ui.label(name.toUpperCase(new Locale("es")), 12);
+        title.setLetterSpacing(.10f);
+        bold(title);
+        return title;
+    }
+    private LinearLayout section(LinearLayout parent, String heading) {
+        LinearLayout block = ui.column();
+        block.setBackground(ui.glass(32));
+        block.setPadding(dp(17), dp(16), dp(17), dp(15));
+        add(block, sectionTitle(heading), 0);
+        add(block, bar(), 10);
+        add(parent, block, 14);
+        return block;
     }
     private void caption(LinearLayout parent, String s) {
         TextView title = ui.label(s, 12);
@@ -121,16 +149,16 @@ final class NetworkViews {
     private EditText field(String name, String value, boolean password, Changed changed) {
         EditText edit = new EditText(host);
         edit.setSingleLine(true);
-        edit.setTextSize(13);
-        edit.setTypeface(Typeface.MONOSPACE);
+        edit.setTextSize(14);
         edit.setTextColor(ui.ink);
         edit.setHintTextColor(ui.muted);
         edit.setHint(name);
         edit.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS |
                 (password ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_VARIATION_URI));
+        edit.setTypeface(ui.mono);
         edit.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         edit.setFilters(new InputFilter[]{new InputFilter.LengthFilter(password ? 128 : 4096)});
-        edit.setBackground(outline(ui.field, ui.outline, 11));
+        edit.setBackground(outline(ui.field, ui.line, 24));
         edit.setPadding(dp(12), dp(9), dp(12), dp(9));
         edit.setMinHeight(dp(48));
         edit.setText(value);
@@ -148,18 +176,51 @@ final class NetworkViews {
             focus.clearFocus();
         }
     }
-    private TextView option(LinearLayout parent, String icon, String label, Runnable tap) {
+    private TextView option(LinearLayout parent, String label, Runnable tap) {
         LinearLayout row = line();
         row.setMinimumHeight(dp(52));
-        row.addView(ui.icon(icon, label, tap), dp(44), dp(44));
-        flex(row, ui.label(label, 13));
-        TextView value = ui.label("", 12);
+        flex(row, ui.title(label, 14));
+        TextView value = ui.label("", 13);
         bold(value);
         row.addView(value);
+        row.addView(ui.imageButton("down", "", 25, 15, false, null));
         row.setOnClickListener(v -> tap.run());
         add(parent, row, 0);
         add(parent, bar(), 0);
         return value;
+    }
+    private Switch toggle(LinearLayout parent, String text, BooleanSupplier current, Runnable tap) {
+        Switch item = new Switch(host);
+        item.setText(text);
+        item.setTextSize(14);
+        item.setTypeface(ui.bold);
+        item.setTextColor(ui.ink);
+        item.setSwitchPadding(dp(6));
+        // Use the same high-contrast track in every Android skin and theme.
+        GradientDrawable track = ui.shape(ui.ink, 14, 0, 0);
+        track.setSize(dp(48), dp(28));
+        GradientDrawable knob = ui.shape(ui.ink, 10, 0, 0);
+        knob.setSize(dp(20), dp(20));
+        item.setTrackDrawable(track);
+        item.setThumbDrawable(new InsetDrawable(knob, dp(4)));
+        item.setSplitTrack(false);
+        item.setSwitchMinWidth(dp(48));
+        item.setMinHeight(dp(52));
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        item.setTrackTintList(new ColorStateList(states, new int[]{ui.ink, ui.line}));
+        item.setThumbTintList(new ColorStateList(states, new int[]{ui.onInk, ui.ink}));
+        item.setChecked(current.getAsBoolean());
+        item.setOnCheckedChangeListener((button, checked) -> {
+            if (current.getAsBoolean() == checked) return;
+            tap.run();
+            // A switch with a confirmation step reflects the actual preference until accepted.
+            button.setChecked(current.getAsBoolean());
+        });
+        add(parent, item, 0);
+        return item;
+    }
+    void appearanceChanged() {
+        if (coverColors != null) coverColors.setChecked(host.appearance.dynamic);
     }
     private View bar() {
         View b = new View(host);
@@ -169,7 +230,7 @@ final class NetworkViews {
     }
     private void crossfadeControl(LinearLayout page) {
         LinearLayout header = line();
-        TextView label = ui.label("Crossfade", 13);
+        TextView label = ui.label("Crossfade", 14);
         label.setTypeface(ui.bold);
         flex(header, label);
         crossfadeValue = ui.label("", 12);
@@ -179,7 +240,6 @@ final class NetworkViews {
         crossfadeValue.setPadding(dp(10), dp(4), dp(10), dp(4));
         header.addView(crossfadeValue);
         add(page, header, 15);
-        add(page, hint("Superpone el final de una canción con el inicio de la siguiente al avanzar automáticamente."), 6);
         LinearLayout row = line();
         row.addView(hint("0 s"));
         crossfade = new SeekBar(host);
@@ -211,14 +271,21 @@ final class NetworkViews {
         crossfadeValue.setText(seconds == 0 ? "Desactivado" : seconds + " s");
     }
     View settings(JSONObject state) {
-        LinearLayout page = page("Ajustes", "close", "back", "Cerrar ajustes");
-        add(page, ui.button("Estadísticas de escucha", true, () -> host.go("stats")), 12);
-        add(page, ui.title("Tema", 30), 16);
-        add(page, ui.themeChoice(), 8);
-        add(page, ui.button("Personalizar reproductor", false, host::customize), 12);
-        add(page, hint("Desliza sobre el reproductor para cambiar de pista. Mantén pulsado para abrir las opciones."), 8);
-        add(page, ui.title("Conectar con la PC", 30), 20);
-        add(page, hint("En Windows activa la sincronización en Ajustes. Usa la misma red Wi-Fi. Surco volverá a buscar la PC si cambia su dirección."), 6);
+        LinearLayout page = page("Ajustes", ui.icon("close", "Cerrar ajustes", () -> host.go("back")));
+        LinearLayout player = section(page, "Reproductor");
+        coverColors = toggle(player, "Colores de la portada", () -> host.appearance.dynamic,
+                () -> host.appearance.setDynamic(!host.appearance.dynamic));
+        add(player, bar(), 0);
+        animate = toggle(player, "Animar reproductor", host::motion, host::toggleMotion);
+        add(player, bar(), 0);
+        crossfadeControl(player);
+        repeat = option(player, "Repetir", () -> host.send("repeat"));
+        caption(player, "Tema");
+        add(player, ui.themeChoice(), 8);
+        add(player, ui.button("Personalizar reproductor", false, host::customize), 12);
+
+        LinearLayout pc = section(page, "Conectar con la PC");
+        add(pc, hint("Activa la sincronización en Windows y usa la misma red Wi-Fi. Surco volverá a buscar la PC si cambia su dirección."), 10);
         LinearLayout pair = line();
         flex(pair, ui.button("Vincular por QR", true, () -> {
             keyboardOff();
@@ -227,11 +294,11 @@ final class NetworkViews {
         }));
         pair.addView(new View(host), dp(8), 1);
         flex(pair, ui.button("Buscar PC", false, this::searchPc));
-        add(page, pair, 12);
+        add(pc, pair, 12);
         finding = hint("");
         finding.setVisibility(View.GONE);
-        add(page, finding, 8);
-        caption(page, "Dirección de la PC");
+        add(pc, finding, 8);
+        caption(pc, "Dirección de la PC");
         address = field("http://192.168.1.2:8787", base, false, s -> {
             if (filling) return;
             String server = s.replaceFirst("/+$", "");
@@ -244,8 +311,8 @@ final class NetworkViews {
                 changedSettings(false);
             }
         });
-        add(page, address, 6);
-        caption(page, "Clave de conexión");
+        add(pc, address, 6);
+        caption(pc, "Clave de conexión");
         LinearLayout secret = line();
         key = field("Clave que muestra la PC", code, true, s -> {
             if (!filling && !code.equals(s)) { code = s; changedSettings(prefs.getBoolean("proof", false)); }
@@ -256,39 +323,32 @@ final class NetworkViews {
             key.setTransformationMethod(hidden ? null : PasswordTransformationMethod.getInstance());
             key.setSelection(key.length());
         }), dp(44), dp(44));
-        add(page, secret, 6);
+        add(pc, secret, 6);
         key.setOnEditorActionListener((v, id, event) -> { connect(true); return true; });
-        card(page, true);
+        card(pc, true);
         disconnect = linkButton("Desvincular PC", this::forgetPc);
         disconnect.setVisibility(configured() ? View.VISIBLE : View.GONE);
-        add(page, disconnect, 0);
-        add(page, ui.button("Ir a descargas", true, () -> host.go("downloads")), 14);
-        add(page, hint("La conexión local usa HTTP sin cifrar. Usa solo una red privada de confianza."), 9);
-        add(page, ui.title("Sincronización", 30), 22);
-        add(page, hint("Comparte canciones, favoritas, letras importadas, ajustes de tiempo y estadísticas. Se actualizan al abrir Surco y cada 15 segundos mientras la app esté visible."), 6);
-        syncToggle = option(page, "pc", "Sincronizar biblioteca", this::toggleSync);
+        add(pc, disconnect, 0);
+        add(pc, hint("La conexión local usa HTTP sin cifrar. Usa solo una red privada de confianza."), 8);
+
+        LinearLayout library = section(page, "Biblioteca");
+        syncToggle = toggle(library, "Sincronizar biblioteca", sync::enabled, this::toggleSync);
+        add(library, hint("Comparte música, favoritas, letras, ajustes de tiempo y estadísticas al abrir Surco y cada 15 segundos mientras la app esté visible."), 0);
         syncStatus = hint("");
-        add(page, syncStatus, 9);
+        add(library, syncStatus, 9);
         syncNow = ui.button("Sincronizar ahora", false, () -> {
             keyboardOff();
             sync.request();
             drawSync();
         });
-        add(page, syncNow, 12);
+        add(library, syncNow, 12);
         drawSync();
-        add(page, ui.title("Reproducción", 30), 22);
-        crossfadeControl(page);
-        repeat = option(page, "repeat", "Repetir", () -> host.send("repeat"));
-        animate = option(page, "disc", "Animar reproductor", () -> {
-            host.toggleMotion();
-            animate.setText(host.motion() ? "Sí" : "No");
-        });
-        add(page, ui.title("Biblioteca", 30), 22);
-        stats = ui.label("", 13);
-        add(page, stats, 9);
-        add(page, ui.button("Importar archivos Opus", false, () -> host.send("pick")), 14);
-        add(page, hint("Las canciones se guardan en este teléfono para escuchar sin conexión. Desinstalar Surco elimina sus copias."), 10);
-        TextView credit = hint("SURCO   1.8.1   /   RUST + OPUS");
+        add(library, bar(), 14);
+        stats = ui.title("", 14);
+        add(library, stats, 12);
+        add(library, ui.button("Importar archivos Opus", false, () -> host.send("pick")), 12);
+        add(library, hint("Tus canciones se guardan en el teléfono para escuchar sin conexión. Desinstalar Surco elimina estas copias."), 10);
+        TextView credit = hint("Surco 1.9.0   ·   Rust + Opus");
         credit.setGravity(Gravity.CENTER);
         add(page, credit, 26);
         if (state != null) update(state);
@@ -452,7 +512,7 @@ final class NetworkViews {
     private void drawSync() {
         if (syncToggle == null) return;
         boolean enabled = sync.enabled();
-        syncToggle.setText(enabled ? "Sí" : "No");
+        syncToggle.setChecked(enabled);
         syncStatus.setText(sync.status());
         syncStatus.setVisibility(enabled && !sync.status().isEmpty() ? View.VISIBLE : View.GONE);
         syncNow.setVisibility(enabled ? View.VISIBLE : View.GONE);
@@ -469,29 +529,107 @@ final class NetworkViews {
         }
     }
     View downloads() {
-        LinearLayout page = page("Descargas", "library", "library", "Biblioteca");
+        connectionPill = ui.title("", 12);
+        connectionPill.setMinHeight(dp(40));
+        connectionPill.setPadding(dp(14), 0, dp(14), 0);
+        connectionPill.setGravity(Gravity.CENTER);
+        connectionPill.setBackground(ui.glass(30));
+        connectionPill.setOnClickListener(v -> connect(true));
+        LinearLayout page = page("Descargas", connectionPill);
+        LinearLayout entry = line();
+        entry.setBackground(ui.glass(34));
+        entry.setPadding(dp(14), dp(6), dp(7), dp(6));
+        View linkIcon = new View(host) {
+            private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas c) {
+                super.onDraw(c);
+                paint.setColor(ui.ink);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setStrokeWidth(dp(1.6f));
+                c.translate(getWidth() * .5f, getHeight() * .5f);
+                c.rotate(-45);
+                c.drawRoundRect(-dp(10), -dp(4), dp(1), dp(4), dp(4), dp(4), paint);
+                c.drawRoundRect(-dp(1), -dp(4), dp(10), dp(4), dp(4), dp(4), paint);
+            }
+        };
+        entry.addView(linkIcon, dp(20), dp(20));
+        url = field("Enlace de canción o playlist", draft, false, s -> draft = s);
+        url.setBackground(null);
+        url.setPadding(dp(9), 0, dp(6), 0);
+        url.setMinHeight(dp(44));
+        flex(entry, url);
+        action = ui.imageButton("download", "Descargar en Opus", 44, 20, true, this::start);
+        action.setBackground(ui.shape(ui.ink, 26, 0, 0));
+        entry.addView(action);
+        add(page, entry, 13);
         card(page, false);
-        caption(page, "Enlace de canción o playlist");
-        url = field("YouTube, YouTube Music o Spotify", draft, false, s -> draft = s);
         url.setOnEditorActionListener((v, id, event) -> {
             if (running() || paused) keyboardOff();
             else start();
             return true;
         });
-        add(page, url, 7);
-        action = ui.button("Descargar en Opus", true, this::start);
-        add(page, action, 13);
-        add(page, hint("Para enlaces de Spotify, Surco busca en YouTube por título y artista. Pueden variar o faltar pistas. Descarga solo música que tengas permiso de guardar."), 10);
         progress = ui.column();
-        add(page, progress, 8);
+        progress.setPadding(dp(16), dp(12), dp(16), dp(14));
+        progress.setBackground(ui.glass(30));
+        add(page, progress, 14);
         drawJob();
+        recent = ui.column();
+        add(page, recent, 15);
+        drawRecent();
+        add(page, hint("Pega un enlace de YouTube, YouTube Music o Spotify. Para Spotify se buscan coincidencias en YouTube y algunas pistas pueden variar o faltar. Descarga solo música que tengas permiso de guardar."), 12);
         add(page, ui.button("Importar archivos Opus", false, () -> host.send("pick")), 15);
         return page;
+    }
+    private void drawRecent() {
+        recent.removeAllViews();
+        if (libraryTracks == null) return;
+        // Keep the preview bounded regardless of library size. Match Rust's download filter.
+        ArrayList<JSONObject> newest = new ArrayList<>(6);
+        for (int i = 0; i < libraryTracks.length(); i++) {
+            JSONObject track = libraryTracks.optJSONObject(i);
+            if (track == null) continue;
+            String id = track.optString("id");
+            if (!id.startsWith("yt") && !id.startsWith("sp")) continue;
+            int pos = 0;
+            while (pos < newest.size() && newest.get(pos).optLong("added") >= track.optLong("added")) pos++;
+            if (pos < 5) {
+                newest.add(pos, track);
+                if (newest.size() > 5) newest.remove(5);
+            }
+        }
+        LinearLayout header = line();
+        flex(header, sectionTitle("Descargas recientes"));
+        if (!newest.isEmpty()) header.addView(linkButton("Ver todas", host::showDownloads));
+        add(recent, header, 0);
+        if (newest.isEmpty()) add(recent, hint("Aquí verás las canciones guardadas desde un enlace."), 8);
+        for (JSONObject track : newest) {
+            LinearLayout row = line();
+            row.setMinimumHeight(dp(62));
+            row.setPadding(dp(8), 0, dp(8), 0);
+            ImageView cover = new ImageView(host);
+            ui.art(cover, track);
+            row.addView(cover, dp(44), dp(44));
+            LinearLayout metadata = ui.column();
+            metadata.setPadding(dp(10), 0, dp(8), 0);
+            TextView title = ui.title(track.optString("title"), 15);
+            TextView artist = hint(track.optString("artist"));
+            ui.single(title);
+            ui.single(artist);
+            add(metadata, title, 0);
+            add(metadata, artist, 3);
+            flex(row, metadata);
+            row.addView(ui.imageButton("check", "Guardada", 24, 16, false, null));
+            row.setOnClickListener(v -> host.details(track.optString("id")));
+            add(recent, row, 0);
+        }
     }
     void update(JSONObject state) {
         if (destroyed || state == null) return;
         JSONArray songs = state.optJSONArray("tracks");
         if (songs == null) return;
+        libraryTracks = songs;
+        if (recent != null && recent.isAttachedToWindow()) drawRecent();
         local.clear();
         long size = 0;
         for (int i = 0; i < songs.length(); i++) {
@@ -505,7 +643,7 @@ final class NetworkViews {
                     songs.length() == 1 ? "canción" : "canciones", size / 1048576.0));
             int mode = state.optInt("repeat");
             repeat.setText(mode == 2 ? "Una" : mode == 1 ? "Todas" : "No");
-            animate.setText(host.motion() ? "Sí" : "No");
+            animate.setChecked(host.motion());
             if (!adjustingCrossfade) crossfade.setProgress(state.optInt("crossfade"));
         }
         if (!initialized) {
@@ -520,13 +658,11 @@ final class NetworkViews {
     private void card(LinearLayout page, boolean settings) {
         inSettings = settings;
         notice = ui.column();
-        GradientDrawable panel = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{ui.dark ? 0xff303238 : ui.field, ui.panel});
-        panel.setStroke(dp(1), ui.line);
-        panel.setCornerRadius(dp(14));
-        notice.setBackground(panel);
-        notice.setPadding(dp(14), dp(10), dp(14), dp(7));
-        add(page, notice, 16);
+        if (!settings) {
+            notice.setBackground(ui.glass(28));
+            notice.setPadding(dp(16), dp(8), dp(16), dp(6));
+        }
+        add(page, notice, 14);
         drawConnection();
         if (configured() && !running()) connect(false);
         main.removeCallbacks(refresh);
@@ -542,11 +678,21 @@ final class NetworkViews {
         if (notice == null) return;
         notice.removeAllViews();
         boolean busy = checkRequest != 0;
+        if (!inSettings) {
+            connectionPill.setText(busy ? "Conectando…" : connected ? "✓  Conectado" : "Sin conexión");
+            connectionPill.setEnabled(!busy);
+            connectionPill.setContentDescription(connectionPill.getText() + (busy ? "" :
+                    configured() ? ". Reintentar conexión" : ". Vincular una PC"));
+            boolean show = !(connected && issue.isEmpty());
+            notice.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (!show) return;
+        }
         LinearLayout head = line();
         View led = new View(host);
         led.setBackground(outline(busy ? ui.warn : connected ? ui.good : ui.bad, 0x15000000, 6));
         head.addView(led, dp(10), dp(10));
-        TextView status = ui.title(busy ? "Conectando…" : connected ? "PC conectada" : "Sin conexión", 26);
+        TextView status = ui.title(busy ? "Conectando…" : connected ? "PC conectada" :
+                configured() ? "Sin conexión" : "Vincular con Windows", 16);
         status.setPadding(dp(10), 0, 0, 0);
         flex(head, status);
         add(notice, head, 0);
@@ -554,10 +700,11 @@ final class NetworkViews {
                 inSettings ? "Escribe los dos datos para conectar." : "Configura la dirección y la clave de la PC en Ajustes.";
         add(notice, hint(detail), 6);
         LinearLayout actions = line();
-        TextView retry = linkButton(!connected && issue.isEmpty() && inSettings ? "Conectar" : "Reintentar conexión", () -> connect(true));
+        TextView retry = linkButton(!configured() && !inSettings ? "Vincular PC" :
+                !connected && issue.isEmpty() && inSettings ? "Conectar" : "Reintentar conexión", () -> connect(true));
         retry.setEnabled(!busy);
         flex(actions, retry);
-        if (!inSettings) actions.addView(linkButton("Ajustes", () -> host.go("settings")));
+        if (!inSettings && configured()) actions.addView(linkButton("Ajustes", () -> host.go("settings")));
         add(notice, actions, 2);
     }
     private TextView linkButton(String label, Runnable tap) {
@@ -784,11 +931,12 @@ final class NetworkViews {
         action.setEnabled(link.isEmpty() || complete);
         action.setAlpha(action.isEnabled() ? 1f : 0.5f);
         progress.removeAllViews();
+        progress.setVisibility(link.isEmpty() ? View.GONE : View.VISIBLE);
         if (link.isEmpty()) return;
         int total = summary == null ? 0 : Math.max(summary.optInt("total"), items.length());
         String title = paused ? "En pausa" : !complete ? "Descargando" : failed ? "Con incidencias" : "Descarga completa";
         LinearLayout row = line();
-        flex(row, ui.title(title, 27));
+        flex(row, ui.title(title, 19));
         row.addView(ui.label(saved.size() + " / " + (total > 0 ? total : "…"), 12));
         add(progress, row, 8);
         ProgressBar bar = new ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal);

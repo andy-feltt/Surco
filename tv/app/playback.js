@@ -1,4 +1,19 @@
 'use strict';
+// 20 ms en el centro de cada tramo, normalizados como en el núcleo de Surco.
+// Se usa al empaquetar las demos y cuando Web Audio ya ha decodificado la pista.
+function measureWave(length,rate,read) {
+  const window=new Float32Array(Math.min(Math.round(rate*.02),Math.floor(length/34)));
+  const levels=Array.from({length:34},(_,i)=>{
+    read(window,Math.floor((i+.5)*length/34-window.length/2));
+    let sum=0;
+    for (const sample of window) sum+=sample*sample;
+    return Math.sqrt(sum/Math.max(1,window.length));
+  });
+  const peak=Math.max(...levels,1e-8);
+  return levels.map(v=>Math.floor(10+90*(v/peak)**.7));
+}
+if (typeof module!=='undefined' && module.exports) module.exports={measureWave};
+
 // webOS solo tiene un decodificador multimedia para la aplicación. Los intentos
 // comparten un elemento y nunca mezclan la salida nativa con la de Web Audio.
 function createPlayback(el, hooks) {
@@ -153,6 +168,7 @@ function createPlayback(el, hooks) {
       if (!active(ticket)) return;
       bytes=null;
       buffer=decoded;
+      hooks.decoded(decoded);
       clock=from;
     }
     if (audioCtx.state==='suspended') {

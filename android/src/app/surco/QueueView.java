@@ -29,7 +29,7 @@ final class QueueView extends LinearLayout {
         setOrientation(VERTICAL);
         setPadding(host.side(),0,host.side(),0);
         LinearLayout header=ui.row();
-        header.addView(ui.title("Cola",38),new LayoutParams(0,-2,1));
+        header.addView(ui.title("Cola",31),new LayoutParams(0,-2,1));
         header.addView(ui.icon("close","Volver al reproductor",()->host.go("player")));
         addView(header,-1,dp(54));
         hint=ui.label("",12);
@@ -90,7 +90,7 @@ final class QueueView extends LinearLayout {
     private final class Row {
         final FrameLayout box=new FrameLayout(host);
         final LinearLayout content=ui.row();
-        final TextView title=ui.title("",24),artist=ui.label("",12);
+        final TextView title=ui.title("",16),artist=ui.label("",13),time=ui.label("",12);
         final ImageView cover=new ImageView(host);
         final View handle=new View(host){
             final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -105,10 +105,10 @@ final class QueueView extends LinearLayout {
         String id;
         Row(){
             box.setTag(this);
-            box.setLayoutParams(new AbsListView.LayoutParams(-1,dp(72)));
+            box.setLayoutParams(new AbsListView.LayoutParams(-1,dp(65)));
             box.addView(content,-1,-1);
             content.setPadding(dp(8),0,0,0);
-            content.addView(cover,dp(47),dp(47));
+            content.addView(cover,dp(45),dp(45));
             LinearLayout labels=ui.column();
             labels.setPadding(dp(10),0,dp(4),0);
             ui.single(title);ui.single(artist);
@@ -116,6 +116,7 @@ final class QueueView extends LinearLayout {
             labels.addView(title,-1,-2);
             labels.addView(artist,-1,-2);
             content.addView(labels,new LayoutParams(0,-2,1));
+            time.setTextColor(ui.muted);content.addView(time,-2,-2);
             content.addView(handle,dp(48),-1);
             handle.setFocusable(true);
             handle.setOnClickListener(v->options(id));
@@ -131,11 +132,12 @@ final class QueueView extends LinearLayout {
             boolean active=current.equals(id);
             title.setText(song.optString("title"));
             artist.setText(song.optString("artist"));
-            title.setTextColor(active?host.appearance.accent():ui.ink);
+            long seconds=song.optLong("duration")/1000L;
+            time.setText(String.format(java.util.Locale.ROOT,"%d:%02d",seconds/60,seconds%60));
             ui.art(cover,song);
             handle.setContentDescription("Mover u omitir "+title.getText());
             content.setContentDescription((active?"Pista actual, ":"")+(index+1)+". "+title.getText()+", "+artist.getText());
-            content.setBackground(active?ui.shape(ui.panel,12,ui.line,1):null);
+            content.setBackground(active?ui.glass(36):null);
             box.setAlpha(list.mode==SongList.MOVE&&index==list.target?0:1);
             content.setTranslationX(0);
         }

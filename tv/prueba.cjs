@@ -14,6 +14,8 @@ const root = path.dirname(__dirname);
 const target = path.join(fs.realpathSync(__dirname), 'target');
 const id = 'pc0000000000000001';
 const song = { name: 'Canción compartida', artist: 'Artista local', favorite: false, version: 1 };
+const sharedWave = Array.from({length:34},(_,i)=>10+(i*17)%91);
+const waveLevels = page=>page.locator('#wave i').evaluateAll(bars=>bars.map(bar=>parseInt(bar.style.height,10)));
 const lyricPath = '/sync/lyrics/' + id;
 const lines = ['Primera línea', 'Segunda línea', 'Tercera línea'].map((text, i) => ({ ms: i * 10000, text }));
 const replacement = [{ ms: 1500, text: 'Texto' }, { ms: 9000, text: 'Texto dos' }];
@@ -40,12 +42,22 @@ async function checkLayout(page, selectors, screenshot) {
         const elements = document.querySelectorAll(selector);
         return !elements.length || [...elements].some(element => {
           const r = element.getBoundingClientRect();
+          const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+          if (element.matches('button, input') && (!hit || !element.contains(hit))) return true;
           return !r.width || !r.height || r.left < -1 || r.top < -1 ||
             r.right > innerWidth + 1 || r.bottom > innerHeight + 1;
         });
       });
     }, selectors);
     assert.deepEqual(clipped, [], 'Elementos fuera de pantalla a ' + viewport.width + ' px');
+    assert(await page.locator('#wave').evaluate(wave=>{
+      const bounds=wave.getBoundingClientRect(),center=(bounds.top+bounds.bottom)/2;
+      return wave.children.length===34 && Array.from(wave.children).every(bar=>{
+        const rect=bar.getBoundingClientRect(),style=getComputedStyle(bar);
+        return rect.width>1 && rect.height>=3 && Math.abs((rect.top+rect.bottom)/2-center)<1 &&
+          parseFloat(style.borderRadius)>0 && style.backgroundImage.includes('linear-gradient');
+      });
+    }), 'Onda centrada con barras redondeadas a '+viewport.width+' px');
     if (screenshot && viewport === fullHD) {
       await page.screenshot({ path: path.join(target, screenshot), animations: 'disabled' });
     }
@@ -230,6 +242,8 @@ async function checkCoverColors(browser) {
         play:style('#play').backgroundColor,
         icon:style('#play').color,
         nav:style('#normalNav button[aria-pressed=true]').backgroundColor,
+        photo:style('.liquidLabel').backgroundImage,
+        glass:style('#normalNav nav').boxShadow,
         active:style('.track.selected b').color,
         ring:style('#play').boxShadow
       };
@@ -240,8 +254,8 @@ async function checkCoverColors(browser) {
       return sum+[.2126,.7152,.0722][i]*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
     },0);
     const checkContrast=palette=>{
-      assert.equal(palette.nav,palette.play,'El menú activo y el botón de reproducción usan el acento de la portada');
-      assert.equal(palette.active,palette.play,'La canción activa mantiene el mismo acento');
+      assert.notEqual(palette.nav,'rgba(0, 0, 0, 0)','El menú destaca la vista seleccionada');
+      assert.notEqual(palette.glass,'none','La navegación conserva su borde de cristal');
       assert.match(palette.ring,/rgb\(255, 255, 255\)/,'El mando mantiene un foco blanco separado del acento');
       assert((luminance(palette.play)+.05)/(luminance(palette.icon)+.05)>=4.5,'Contraste del icono de reproducción');
     };
@@ -255,35 +269,52 @@ async function checkCoverColors(browser) {
     };
     await page.goto(pathToFileURL(path.join(target,'app','index.html')).href);
     await el('#play:focus').waitFor();
-    const normal=await colors();
+    const warm=await save('TV-1.9.0-Marea.png');
+    const marea=await waveLevels(page);
+    assert(new Set(marea).size>10);
+    assert.match(warm.background,/demo1\.jpg/);
+    assert.match(warm.photo,/demo1\.jpg/);
     await el('#styleTab').click();
     await el('[data-style="dynamic"]').click();
-    await el('[data-style="label"]').click();
-    await el('#libraryTab').click();
-    const warm=await save('TV-1.8.1-Marea.png');
+    await el('#playerTab').click();
+    const normal=await colors();
     assert.notEqual(warm.background,normal.background);
-    assert.notEqual(warm.play,normal.play);
+    assert.notEqual(warm.active,normal.active);
+    assert.equal(warm.photo,normal.photo);
+    await el('#styleTab').click();
+    await el('[data-style="dynamic"]').click();
+    await el('#libraryTab').click();
     await el('#tracks [data-id="demo2"]').click();
     await el('#screen.playing').waitFor();
     await el('#play').click();
     await el('#cover[src="demo2.jpg"]').waitFor();
-    const cool=await save('TV-1.8.1-Orbita.png');
+    await el('#nowPanel').click();
+    await el('#play:focus').waitFor();
+    assert.notDeepEqual(await waveLevels(page),marea,'La forma depende de la pista');
+    const wave=await el('#wave').boundingBox();
+    await page.mouse.click(wave.x+wave.width*.43,wave.y+wave.height/2);
+    await page.waitForFunction(()=>Math.abs(document.querySelector('#wave').style.getPropertyValue('--played')/34-.43)<.005);
+    assert(await el('#music').evaluate(a=>a.paused && Math.abs(a.currentTime/a.duration-.43)<.005),'Puntero al 43 %');
+    const cool=await save('TV-1.9.0-Orbita.png');
+    assert.match(cool.photo,/demo2\.jpg/);
+    assert.match(cool.background,/demo2\.jpg/);
     assert.notEqual(warm.background,cool.background);
-    const first=rgb(warm.play),second=rgb(cool.play);
-    assert(first.some((v,i)=>Math.abs(v-second[i])>=32),'Dos portadas diferentes deben distinguirse en los controles');
+    const first=rgb(warm.active),second=rgb(cool.active);
+    assert(first.some((v,i)=>Math.abs(v-second[i])>=32),'El color de selección debe ajustarse a la carátula');
     await el('#styleTab').click();
     await el('[data-style="oled"]').click();
     await el('#libraryTab').click();
-    const oled=await save('TV-1.8.1-OLED.png');
+    const oled=await save('TV-1.9.0-OLED.png');
     assert.equal(oled.play,cool.play);
+    assert.equal(oled.active,cool.active);
     assert.equal(oled.canvas,'rgb(0, 0, 0)');
     assert.equal(oled.background,'none');
     for (const bar of oled.bars) assert.deepEqual(bar,['rgb(0, 0, 0)','none']);
     await el('#styleTab').click();
     await el('#styleReset').click();
     await el('#libraryTab').click();
-    assert.equal((await colors()).background,normal.background);
-    assert.equal((await colors()).play,normal.play);
+    assert.equal((await colors()).background,cool.background);
+    assert.equal((await colors()).play,cool.play);
   } finally { await page.close(); }
 }
 
@@ -334,7 +365,8 @@ async function checkCustomization(browser) {
     await el('#music').evaluate(a=>{a.currentTime=18;});
     await gesture('#deck');
     await el('[data-style="player"]:focus').waitFor();
-    for (const player of ['cassette','cd','cover','turntable']) {
+    assert.equal((await style()).player,'liquid');
+    for (const player of ['turntable','cassette','cd','cover','liquid','turntable']) {
       await press('ArrowRight');
       assert.equal((await style()).player,player);
       assert.equal(await el('[data-style="vinyl"]').isEnabled(),player==='turntable');
@@ -346,7 +378,8 @@ async function checkCustomization(browser) {
     await press('ArrowDown');
     await press('ArrowRight');
     await press('ArrowRight');
-    for (let i=0;i<3;i++) { await press('ArrowDown'); await press('Enter'); }
+    await press('ArrowDown'); await press('Enter');
+    await press('ArrowDown'); await press('ArrowDown'); await press('Enter');
     const theme=await style();
     assert.deepEqual(theme,{player:'turntable',vinyl:'red',base:'wood',dynamic:true,label:true,oled:true});
     await checkLayout(page,['#styleOptions button','#styleReset'],'TV-Estilo.png');
@@ -443,7 +476,15 @@ async function checkApp(browser, base, key, api) {
   await page.goto(pathToFileURL(path.join(target, 'app', 'index.html')).href);
   await el('#play:focus').waitFor();
   assert.match(await el('#title').textContent(), /marea baja/i);
-  await checkLayout(page, ['#deck', '#title', '#favorite', '#library', '#tracks button', '#connectView'], 'TV-Inicio.png');
+  await checkLayout(page, ['#deck .liquidDisc', '#title', '#favorite', '#openQueue', '#nextUp', '#connectView'], 'TV-Inicio.png');
+  assert(await el('#library').isHidden());
+  assert.equal(await el('#nextTitle').textContent(),'Órbita');
+  await press('ArrowDown');
+  await el('#nextUp:focus').waitFor();
+  await press('ArrowRight');
+  await el('#openQueue:focus').waitFor();
+  await press('ArrowUp');
+  await el('#play:focus').waitFor();
   await press('ArrowLeft');
   await el('#prev:focus').waitFor();
   await press('ArrowRight');
@@ -453,13 +494,15 @@ async function checkApp(browser, base, key, api) {
   const demo = await el('audio#music').evaluate(audio => audio.currentSrc);
   await press('Enter');
   await page.waitForFunction(() => document.querySelector('#music').paused);
-  for (let i=0; i<3; i++) await press('ArrowRight');
+  await press('ArrowUp');
   await el('#seek:focus').waitFor();
   await press('Enter');
   await press('ArrowRight');
   assert(await el('#music').evaluate(a => a.currentTime >= 10));
+  assert(await el('#wave').evaluate(wave=>Number(wave.style.getPropertyValue('--played'))>4),'El mando avanza la onda');
   await press('Enter');
-  await press('ArrowRight');
+  await press('ArrowLeft');
+  await el('#showLyrics:focus').waitFor();
   await press('Enter');
   await press('ArrowUp');
   await el('#tools:focus').waitFor();
@@ -469,14 +512,21 @@ async function checkApp(browser, base, key, api) {
   await lgBack();
   await el('#timing').waitFor({state:'hidden'});
   await lgBack();
-  await el('#library').waitFor();
+  await el('#screen[data-view="player"]').waitFor();
   await el('#music').evaluate(audio => { audio.currentTime = 27.5; });
   await openLyrics('Hay una calle bajo el agua');
   await checkLayout(page, ['#verses', '#tools', '#closeLyrics'], 'TV-Letra.png');
   await press('Escape');
+  await press('Escape');
   await el('#library').waitFor();
+  await checkLayout(page, ['#featureCover','#nowPanel','#favorite','#library','#tracks button','#connectView','#toPlayer'],'TV-Biblioteca.png');
+  await el('#toPlayer').click();
+  await press('ArrowUp'); await press('ArrowUp'); await press('ArrowUp');
+  await el('#playerTab:focus').waitFor();
+  await press('ArrowRight'); await press('Enter');
+  await el('#all:focus').waitFor();
   await el('#connectView').click();
-  await checkLayout(page, ['#address', '#code', '#connect', '#syncStatus']);
+  await checkLayout(page, ['#address', '#code', '#connect', '#syncStatus'],'TV-Vincular.png');
   await press('Escape');
   await el('#library').waitFor();
 
@@ -538,6 +588,7 @@ async function checkApp(browser, base, key, api) {
   assert.match(response.headers()['content-type'], /^audio\/mpeg/);
   assert.equal(response.headers()['accept-ranges'], 'bytes');
   await playing(demo);
+  assert.deepEqual(await waveLevels(page),sharedWave,'La TV muestra las amplitudes de la PC');
   assert(await el('#music').evaluate(a => a.currentSrc) === response.url(), 'Se esperaba reproducción HTTP nativa');
   await el('#play').click();
   await page.waitForFunction(() => document.querySelector('#music').paused);
@@ -633,6 +684,7 @@ async function checkApp(browser, base, key, api) {
 
   // Una recarga conserva la vinculación hasta que el usuario la elimina.
   await page.reload();
+  await el('#libraryTab').click();
   await track.waitFor();
   await el('#connectView').click();
   await el('#forget').click();
@@ -666,6 +718,9 @@ async function checkRecovery(browser, base, key, mode) {
       if (mode === 'legacy' && url.pathname === '/health') {
         return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' },
           json: { ok: true, name: 'Surco', sync: 1, lyrics: 1, tv: 1 } });
+      }
+      if (mode === 'legacy' && url.pathname === '/sync') {
+        return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{tracks:{[id]:song}}});
       }
       if (url.pathname === '/tv/play/' + id) tickets++;
       if (streamPath.test(url.pathname)) {
@@ -727,6 +782,12 @@ async function checkRecovery(browser, base, key, mode) {
     await page.waitForFunction(() => window.tvTest.decoded && document.querySelector('#music').paused &&
       document.querySelector('#screen.playing') && document.querySelector('#elapsed').textContent !== '0:00');
     const stats = await page.evaluate(() => window.tvTest);
+    const levels=await waveLevels(page);
+    if (mode==='stream') assert.deepEqual(levels,sharedWave);
+    if (mode==='legacy') {
+      assert.notDeepEqual(levels,sharedWave);
+      assert.equal(Math.max(...levels),100,'Audio decodificado en TV sin amplitudes del servidor');
+    }
     if (mode === 'demo') assert(stats.badFiles > 0, 'La prueba debe rechazar la URL local');
     else assert(stats.badBlobs > 0, 'La prueba debe rechazar la URL blob');
     assert.equal(tickets, mode === 'stream' ? 1 : 0);
@@ -744,9 +805,67 @@ async function checkRecovery(browser, base, key, mode) {
   } finally { await context.close(); }
 }
 
+// Prueba de la onda independiente de FFmpeg y del servidor de Windows.
+// Incluye la respuesta de una PC anterior, que no enviaba amplitudes.
+async function checkWaveCatalog(browser) {
+  const page=await browser.newPage({viewport:hd});
+  const el=s=>page.locator(s);
+  page.setDefaultTimeout(10000);
+  let requested=false,response={...song,wave:sharedWave};
+  try {
+    await page.route('http://127.0.0.1:8787/**',async route=>{
+      const req=route.request();
+      const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'POST,GET'};
+      if(req.method()==='OPTIONS')return route.fulfill({headers,body:''});
+      if(req.url().endsWith('/health'))return route.fulfill({headers,json:{name:'Surco',tv:1}});
+      if(req.url().endsWith('/sync')){
+        requested=req.postDataJSON().waves===true;
+        return route.fulfill({headers,json:{tracks:{[id]:response}}});
+      }
+      return route.abort();
+    });
+    await page.goto(pathToFileURL(path.join(target,'app','index.html')).href);
+    await checkLayout(page,['#deck','#artist','#wave i'],'TV-Inicio.png');
+    await el('#play').click();
+    await el('#screen.playing').waitFor();
+    await el('#play').click();
+    await page.keyboard.press('ArrowUp');
+    await el('#seek:focus').waitFor();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(()=>Number(document.querySelector('#wave').style.getPropertyValue('--played'))>4);
+    await page.keyboard.press('Enter');
+    for(const profile of [sharedWave,undefined,[8,120]]){
+      response={...song,wave:profile};
+      await el('#connectView').click();
+      if(profile===sharedWave){
+        await el('#address').fill('http://127.0.0.1:8787');
+        await el('#code').fill('012345abcdef');
+      }
+      await el('#connect').click();
+      await el('#library').waitFor();
+      assert(requested);
+      const levels=await waveLevels(page);
+      assert.equal(levels.length,34);
+      if(profile===sharedWave)assert.deepEqual(levels,sharedWave);
+      else assert.notDeepEqual(levels,sharedWave);
+    }
+  } finally { await page.close(); }
+}
+
 async function main() {
   assert.equal(fs.realpathSync(target), target);
   fs.accessSync(path.join(target, 'app', 'index.html'));
+  if(process.argv.includes('--interfaz')){
+    const browser=await chromium.launch({channel:'msedge',headless:true,args:['--mute-audio','--disable-background-networking']});
+    try {
+      await checkCoverColors(browser);
+      await checkCustomization(browser);
+      await checkWaveCatalog(browser);
+      console.log('Ondas, puntero, mando, estilos y cola comprobados en TV a 1080p y 720p con catálogo de prueba.');
+    } finally { await browser.close(); }
+    return;
+  }
   const socket = createServer().listen(0, '127.0.0.1');
   await once(socket, 'listening');
   const port = socket.address().port;
@@ -786,7 +905,7 @@ async function main() {
       assert.equal(health.stats, 1, 'Actualiza SurcoServidor a 1.8.0 para probar las estadísticas');
       return true;
     }, 45000);
-    const tracks = { [id]:song };
+    const tracks = { [id]:{...song,wave:sharedWave} };
     for (let i=2;i<=9;i++) {
       const extra='pc000000000000000'+i;
       fs.copyFileSync(path.join(data,'Audio',id+'.opus'),path.join(data,'Audio',extra+'.opus'));
@@ -794,6 +913,7 @@ async function main() {
     }
     const catalog = await api('/sync', { tracks });
     assert.deepEqual(catalog.tracks[id], song);
+    assert.deepEqual((await api('/sync',{tracks:{},waves:true})).tracks[id].wave,sharedWave,'Actualiza SurcoServidor a 1.9.0 para probar las ondas');
     await api(lyricPath, { source: 'Archivo', offset: 0, version: Date.now() - 60000,
       revision: 1, instrumental: false, lines }, 'PUT');
     browser = await chromium.launch({

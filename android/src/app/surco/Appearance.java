@@ -10,7 +10,7 @@ import org.json.JSONObject;
 
 /** The player and its live preview use the same preferences, artwork and renderer. */
 final class Appearance {
-    private static final String[] MODELS={"Tocadiscos","Casete","CD","Portada"};
+    private static final String[] MODELS={"Tocadiscos","Casete","CD","Portada","Liquid Glass"};
     private static final String[] BASES={"Clásico","Moderno","Madera","Metálico","Minimalista"};
     private static final String[] DISCS={"Negro","Transparente","Rojo","Blanco","Multicolor","Ilustrado"};
     private final MainActivity host;
@@ -23,15 +23,15 @@ final class Appearance {
     private CoverPalette palette;
     int model,base,vinyl;
     boolean dynamic,label;
-    Bitmap art;
+    Bitmap art,blur;
     String title="SURCO";
     Appearance(MainActivity host){
         this.host=host;ui=host.ui;
         prefs=host.getSharedPreferences("surco",0);
-        model=prefs.getInt("model",0);
+        model=prefs.getInt("model",4);
         base=prefs.getInt("base",0);
         vinyl=prefs.getInt("vinyl",0);
-        dynamic=prefs.getBoolean("dynamic",false);
+        dynamic=prefs.getBoolean("dynamic",true);
         label=prefs.getBoolean("label",false);
     }
     private int dp(float n){return ui.dp(n);}
@@ -48,11 +48,11 @@ final class Appearance {
         String id=track==null?"":track.optString("id");
         title=track==null?"SURCO":track.optString("title","SURCO");
         if(id.equals(bound))return;
-        bound=id;art=null;palette=null;
+        bound=id;art=blur=null;palette=null;
         refresh();
-        ui.playerCover(track,img->{
+        ui.playerCover(track,(img,soft)->{
             if(!bound.equals(id))return;
-            art=img;palette=sample(img);refresh();
+            art=img;blur=soft;palette=sample(img);refresh();
         });
     }
     private void refresh(){
@@ -62,6 +62,7 @@ final class Appearance {
             preview.invalidate();
         }
     }
+    void setDynamic(boolean value){if(dynamic!=value){dynamic=value;save();}}
     private void save(){
         prefs.edit().putInt("model",model).putInt("base",base).putInt("vinyl",vinyl)
             .putBoolean("label",label).putBoolean("dynamic",dynamic).apply();
@@ -89,7 +90,7 @@ final class Appearance {
                 v.setSingleLine(true);v.setHorizontallyScrolling(false);
                 v.setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
                 v.setTextColor(on?ui.onInk:ui.ink);
-                v.setBackground(ui.shape(on?ui.ink:ui.panel,10,ui.line,on?0:1));
+                v.setBackground(on?ui.shape(ui.ink,24,0,0):ui.glass(24));
                 v.setPadding(dp(3),0,dp(3),0);
                 v.setOnClickListener(view->{if(!on){change.accept(index);save();renderOptions();}});
                 LinearLayout.LayoutParams lp=weight();
@@ -127,7 +128,7 @@ final class Appearance {
         LinearLayout column=ui.column();
         column.setPadding(dp(16),dp(6),dp(16),dp(12));
         LinearLayout header=ui.row();
-        header.addView(ui.title("Personalizar",34),weight());
+        header.addView(ui.title("Personalizar",28),weight());
         header.addView(ui.icon("close","Cerrar personalización",box::dismiss));
         column.addView(header,-1,dp(54));
         int w=host.getResources().getDisplayMetrics().widthPixels;
@@ -151,7 +152,7 @@ final class Appearance {
         column.addView(ui.button("Listo",true,box::dismiss),-1,dp(47));
         box.setContentView(column);
         box.setOnDismissListener(d->{preview=null;options=null;dialog=null;});
-        box.getWindow().setBackgroundDrawable(ui.shape(ui.paper,21,ui.line,1));
+        box.getWindow().setBackgroundDrawable(ui.shape(ui.paper,30,ui.line,1));
         box.show();
         box.getWindow().setLayout(width,Math.max(dp(174),height));
         renderOptions();refresh();

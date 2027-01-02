@@ -1,5 +1,15 @@
 # Historial de cambios
 
+## 1.9.0 · Liquid Glass (en desarrollo)
+
+- El nuevo icono de ondas sustituye al vinilo en Windows, Android y LG. Android también usa el símbolo en la notificación de reproducción y admite iconos temáticos en lanzadores compatibles.
+- Windows, Android y LG usan paneles translúcidos, la tipografía DM Sans y fondos que siguen la portada. El disco transparente se puede elegir junto al tocadiscos, el casete, el CD y la portada. El modo OLED conserva el fondo negro.
+- Vuelve la onda de sonido en Windows, Android y LG. Las barras iluminadas muestran el avance y permiten saltar a otro punto de la pista. En Windows también está disponible en el minirreproductor flotante.
+- En **Sonando**, la tarjeta **A continuación** permite pasar a la siguiente pista. A sus lados están la letra y la cola.
+- En Windows, **Biblioteca** y **Sonando** se alternan desde la cabecera. Los controles pasan de la barra inferior al lado del disco al ampliar el reproductor.
+- En Android, desliza hacia abajo desde el disco para acceder a **Biblioteca**, **Estadísticas**, **Descargas** y **Ajustes**. La flecha superior izquierda cierra la letra.
+- En LG, el mando recorre las filas de controles y **Atrás** permite volver a la biblioteca. El servidor 1.9.0 comparte la onda de cada pista con la TV.
+
 ## [1.8.1](https://github.com/andy-feltt/Surco/releases/tag/v1.8.1)
 
 - **Colores de la portada** distingue mejor los tonos vivos de cada canción, incluso en ilustraciones oscuras. El fondo, el artista y los controles se adaptan al tema claro u oscuro. En OLED, el fondo sigue negro.

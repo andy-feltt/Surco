@@ -1,0 +1,50 @@
+/* Material, tipografía y disco compartidos entre WebView2 y webOS 6. */
+@font-face {
+  font-family:"DM Sans";font-weight:100 1000;font-display:swap;
+  src:url("fonts/dm-sans.woff2") format("woff2");
+}
+:root {
+  --lg-base:#151833;--lg-ink:#fff;--lg-active:#111223;--lg-dim:rgba(247,247,255,.85);
+  --lg-line:rgba(255,255,255,.34);
+  --lg-glass:linear-gradient(125deg,rgba(255,255,255,.20),rgba(255,255,255,.05) 37%,rgba(204,215,252,.065) 72%,rgba(255,255,255,.15)),rgba(22,24,50,.44);
+  --lg-shadow:inset 1.2px 1.4px 1.2px #ffffffa6,inset -1.3px -1px 1.6px #ffffff5e,inset 0 -5px 9px #ffffff14,inset 0 5px 11px #ffffff1c,0 9px 21px #0605212b;
+  --lg-scene:radial-gradient(ellipse at 22% 20%,#715087,transparent 57%),linear-gradient(145deg,#363376,#232451 48%,#111329);
+}
+.surco-dynamic.surco-artwork {--lg-scene:var(--surco-art)}
+.surcoDeck[data-player=liquid]>.surcoAlternatives>.liquidDisc {
+  display:flex;position:relative;align-items:center;justify-content:center;
+  width:var(--lg-disc-size,81.91%);height:var(--lg-disc-size,100%);border-radius:50%;
+  isolation:isolate;overflow:hidden;
+  background:conic-gradient(from 20deg,#ffffff2e,transparent 8%,#dfeeff5c 19%,transparent 26%,#f5ffff24 40%,transparent 50%,#ffffff59 55%,#fff0 60%,#dfcbff4f 71%,#f6fffe08 75%,#f8ffff63 97%,#fff3);
+  box-shadow:inset 2px 3px 3px #fff,inset -2px -3px 2px #ffffff80,inset -6px -3px 11px #ffffff8a,inset 0 0 0 7px #e8faff25,inset 0 0 28px 14px #ffffff26,4px 24px 50px #0603194d;
+  backdrop-filter:blur(2px) saturate(1.5);
+}
+.liquidDisc:before,.liquidDisc:after,.liquidRim {
+  position:absolute;top:0;left:0;width:100%;height:100%;border-radius:50%;content:"";
+}
+.liquidDisc:before {
+  top:3.3%;left:3.3%;width:93.4%;height:93.4%;border:1px solid #ffffff8c;box-sizing:border-box;
+  background:repeating-radial-gradient(circle,transparent 0 2px,#fff2 2.6px 3px,transparent 3.4px 4.1px);
+}
+.liquidDisc:after {
+  background:conic-gradient(from 90deg,#fff0,#86eaff66 19deg,#fff8 28deg,#ffc4df50 33deg,#fff0 43deg,#fff0 136deg,#fff6 141deg,#fff0 148deg,#fff0 200deg,#fdffdb47 204deg,#fff8 213deg,#fff0 221deg,#fff0 310deg,#cbf7ff30 338deg,#fff0 360deg);
+  mix-blend-mode:screen;
+}
+.liquidRim {
+  background:var(--lg-scene) center 32%/140% auto;transform:rotate(183deg);opacity:.62;z-index:-1;
+  -webkit-mask-image:radial-gradient(circle,transparent 59%,#0008 62%,black 66%,transparent 70%);
+}
+.liquidLabel {
+  width:41%;height:41%;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:var(--surco-art,none) center/cover no-repeat,#212244;
+  box-shadow:inset 2px 2px 5px #ffffff9e,0 0 0 4px #29195438,0 0 0 5px #ffffffc9,0 0 0 14px #fff1,0 0 0 16px #fffcff6b;
+  animation:surco-spin 18s linear infinite paused;
+}
+.surcoDeck:not(.has-photo) .liquidLabel {background:linear-gradient(155deg,#eee7ff 50%,#a995d1 50%)}
+.liquidLabel:after {content:"";width:12%;height:12%;background:#181037;border-radius:50%;box-shadow:0 0 0 3px #ffffffbb,0 0 0 6px #fff4}
+.is-spinning .liquidLabel {animation-play-state:running}
+.still .liquidLabel {animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.liquidLabel{animation:none}}
+.surco-oled .liquidRim{display:none}
+.playerChoices{grid-template-columns:1.2fr 1.16fr .87fr .64fr .95fr}
+.playerChoices button{min-width:0;padding-inline:2px}

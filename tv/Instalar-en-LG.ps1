@@ -2,7 +2,7 @@
 param([switch]$Ayuda, [switch]$Comprobar)
 
 $ErrorActionPreference = 'Stop'
-$package = 'app.surco.tv_1.8.1_all.ipk'
+$package = 'app.surco.tv_1.9.0_all.ipk'
 $appId = 'app.surco.tv'
 $device = 'surco-lg'
 
@@ -20,7 +20,7 @@ function Test-PrivateTvAddress([string]$Address) {
 function Get-SurcoToolFolders {
     Join-Path $PSScriptRoot '.tools\webos-cli'
     Join-Path $PSScriptRoot '..\.tools\webos-cli'
-    if ((Split-Path (Split-Path $PSScriptRoot -Parent) -Leaf) -in 'Surco-1.8', 'Surco-1.8.1') {
+    if ((Split-Path (Split-Path $PSScriptRoot -Parent) -Leaf) -eq 'Surco-1.9.0') {
         Join-Path $PSScriptRoot '..\..\.tools\webos-cli'
     }
 }
@@ -41,7 +41,7 @@ function Find-WebOsCli {
     throw "Falta la CLI de LG. En una ventana de cmd ejecuta npm install -g @webos-tools/cli@3.2.6 y vuelve a abrir el instalador."
 }
 
-Write-Host 'Surco 1.8.1 para LG webOS'
+Write-Host 'Surco 1.9.0 para LG webOS'
 if ($Ayuda) {
     Write-Host 'Abre Instalar en LG.cmd para instalar y abrir Surco en tu TV.'
     Write-Host 'Usa -Comprobar para revisar el paquete y las herramientas sin conectar con la TV.'

@@ -1,7 +1,6 @@
 package app.surco;
 
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.os.SystemClock;
 import android.view.Gravity;
@@ -68,6 +67,7 @@ final class LyricsView extends LinearLayout {
         });
         header.addView(change, -2, -1);
         tools = ui.imageButton("more", "Opciones de letra", 44, 21, false, this::toggleTools);
+        tools.setBackground(ui.glass(24));
         header.addView(tools);
         int bar = dp(44);
         addView(header, -1, bar);
@@ -143,6 +143,7 @@ final class LyricsView extends LinearLayout {
         addView(lyrics, new LayoutParams(-1, 0, 1));
 
         footer = ui.row();
+        footer.setBackground(ui.glass(28));footer.setPadding(dp(15),0,dp(4),0);
         TextView label = ui.label("Sincronía", 11);
         label.setTextColor(ui.muted);
         ui.single(label);
@@ -393,7 +394,9 @@ final class LyricsView extends LinearLayout {
         active = low - 1;
         mark(old, false);
         mark(active, true);
-        center(!dragging && active == old + 1);
+        // The highlighted row is larger. Wait for ListView to measure it before centering.
+        final boolean animate=!dragging&&active==old+1;
+        post(()->center(animate));
     }
 
     private View visible(int n) {
@@ -405,7 +408,7 @@ final class LyricsView extends LinearLayout {
     }
 
     private void center(boolean animate) {
-        if (browsing || !synced || !lyrics.isShown() || lyrics.getHeight() == 0) return;
+        if (browsing || !synced || lines.length() == 0 || !lyrics.isShown() || lyrics.getHeight() == 0) return;
         int n = Math.max(0, active);
         View row = visible(n);
         int height;
@@ -423,23 +426,19 @@ final class LyricsView extends LinearLayout {
 
     private final class Verse extends LinearLayout {
         final TextView text;
-        final View marker;
         Verse() {
             super(host);
             setGravity(Gravity.CENTER_VERTICAL);
-            marker = new View(host);
-            marker.setBackground(ui.shape(ui.ink, 3, 0, 0));
-            LayoutParams bar = new LayoutParams(dp(4), dp(19));
-            bar.rightMargin = dp(10);
-            addView(marker, bar);
-            text = ui.label("", compact ? 17 : 19);
-            text.setTypeface(Typeface.DEFAULT_BOLD);
+            text = ui.label("", compact ? 19 : 22);
+            text.setTypeface(ui.bold);
+            text.setLetterSpacing(-.035f);
             text.setLineSpacing(0, 1.04f);
             addView(text, new LayoutParams(0, -2, 1));
         }
         void highlight(boolean lit) {
-            marker.setVisibility(!synced ? GONE : lit ? VISIBLE : INVISIBLE);
-            text.setTextColor(lit || !synced ? ui.ink : ui.dark ? 0xffaaacb5 : 0xff62636a);
+            text.setTextSize(lit?(compact?26:31):(compact?19:22));
+            text.setTextColor(ui.ink);
+            text.setAlpha(lit||!synced?1f:.64f);
             setActivated(lit);
         }
     }
@@ -452,7 +451,7 @@ final class LyricsView extends LinearLayout {
         @Override public long getItemId(int n) { return n; }
         @Override public View getView(int n, View recycled, ViewGroup parent) {
             Verse row = recycled instanceof Verse ? (Verse) recycled : new Verse();
-            int pad = dp(synced ? 9 : 5);
+            int pad = dp(synced ? 11 : 6);
             row.setPadding(dp(3), pad, dp(3), pad);
             row.text.setText(getItem(n).optString("text"));
             row.highlight(n == active);

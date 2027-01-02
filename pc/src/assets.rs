@@ -37,6 +37,15 @@ pub fn resource(path: &str, root: &Path) -> Response<Cow<'static, [u8]>> {
             Cow::Borrowed(include_bytes!("../ui/escucha.js")),
         ),
         "/pc.css" => ("text/css", Cow::Borrowed(include_bytes!("../ui/pc.css"))),
+        "/glass.css" => ("text/css", Cow::Borrowed(include_bytes!("../ui/glass.css"))),
+        "/liquid.css" => (
+            "text/css",
+            Cow::Borrowed(include_bytes!("../../web/liquid.css")),
+        ),
+        "/fonts/dm-sans.woff2" => (
+            "font/woff2",
+            Cow::Borrowed(include_bytes!("../../web/fonts/dm-sans.woff2")),
+        ),
         "/disc.svg" => (
             "image/svg+xml",
             Cow::Borrowed(include_bytes!("../../web/disc.svg")),

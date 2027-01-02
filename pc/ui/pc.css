@@ -41,8 +41,6 @@ body[data-view=solo] #player{border-right:0}
 .timeline{gap:clamp(10px,1.7vw,30px);min-height:0;margin:clamp(12px,3.4vh,40px) 0 0;flex-shrink:0}
 .timeline time{font-size:clamp(10px,1.6vh,16px);letter-spacing:-1px}
 .wave{height:clamp(26px,5.6vh,58px)}
-#bars span{width:1.36%;background:#ababab}
-#bars span.elapsed{background:#101010}
 .icon{border-radius:50%}
 .icon:hover,nav button:hover{background:#00000010}
 .primary:hover,.transport .play:hover{background:#353535}
@@ -144,7 +142,6 @@ footer .current small{font-size:12px;margin-top:2px;line-height:1.2}
 #volume::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(to right,#171717 var(--vol),#aaaaaa var(--vol))}
 #volume::-webkit-slider-thumb{appearance:none;border:0;background:#141414;border-radius:50%;height:13px;width:13px;margin-top:-4.5px}
 #volume:focus-visible{outline:1px dotted #444}
-#progress{height:3px;top:-1px}
 body[data-view=settings] #stage{max-width:min(62vh,622px);padding-block:4vh}
 body[data-view=settings] #toast{bottom:20px}
 @media(max-width:1050px){
@@ -262,8 +259,6 @@ body[data-view=settings] #toast{bottom:20px}
 .dark nav button:not(.active):hover,.dark .icon:not(.active):hover,
 .dark #filter button:not([aria-pressed=true]):hover,.dark .btn:not(.primary):hover,.dark button.setting:hover{background-color:#ffffff10}
 .dark #artist{background:#383a40;color:#f7f6f3}
-.dark #bars span{background:#5d6069}
-.dark #bars span.elapsed,.dark #progress{background:var(--ink)}
 .dark .list-caption,.dark .hint,.dark .detail,.dark .song-job small,.dark .current small,.dark .row small,
 .dark .row .num,.dark .row .rowHeart:not(.liked),.dark #empty p,.dark .connection p,.dark .job-text,.dark .credits{color:var(--muted)}
 .dark .row,.dark .setting,.dark .song-job{border-color:#36383f}
@@ -372,7 +367,7 @@ body.reading .windowTools svg{width:20px;height:20px}
 /* El modo flotante reutiliza la barra y su reloj de reproducción. */
 .floatTools,.floatTimeline{display:none}
 body.floating #app>header,body.floating #app>main,
-body.floating #mini>.volume,body.floating #progress,body.floating #drag{display:none}
+body.floating #mini>.volume,body.floating #drag{display:none}
 body.floating #mini{
   display:grid;flex:1;min-height:0;grid-template-columns:minmax(0,1fr) max-content;
   grid-template-rows:minmax(0,1fr) 24px 44px;align-items:center;gap:1px 5px;
@@ -396,13 +391,7 @@ body.floating .floatTimeline{
   display:flex;align-items:center;grid-column:1/-1;gap:9px;font:700 11px Mono;
   font-variant-numeric:tabular-nums;cursor:default;
 }
-#floatSeek{appearance:none;min-width:0;flex:1;background:transparent;height:24px;padding:0}
-#floatSeek::-webkit-slider-runnable-track{
-  height:4px;border-radius:3px;background:linear-gradient(to right,var(--ink) var(--at),var(--line) var(--at))
-}
-#floatSeek::-webkit-slider-thumb{
-  appearance:none;border-radius:50%;width:10px;height:10px;margin-top:-3px;background:var(--ink)
-}
+body.floating .floatTimeline .wave{min-width:0;flex:1;height:24px}
 body.floating .transport{grid-column:1/-1;gap:clamp(6px,4vw,17px)}
 body.floating .transport .icon{height:36px;width:36px}
 body.floating .transport .play{height:42px;width:42px}

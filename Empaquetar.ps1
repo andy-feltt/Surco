@@ -89,13 +89,9 @@ $common = @(
     'demo/Marea-baja.lrc',
     'Iniciar servidor.cmd', 'LEEME.md', 'server/README.md',
     'extras/LICENCIAS-ANDROID.txt', 'Servidor/LICENCIAS.txt',
-    'web/fonts/jersey10-OFL.txt', 'web/fonts/pressstart2p-OFL.txt', 'web/fonts/spacemono-OFL.txt'
+    'web/fonts/DM-Sans-OFL.txt', 'web/fonts/jersey10-OFL.txt', 'web/fonts/pressstart2p-OFL.txt', 'web/fonts/spacemono-OFL.txt'
 )
-$common += @(
-    'Capturas/Android-1.5-Biblioteca.png', 'Capturas/Android-1.5-Descargas.png',
-    'Capturas/Android-1.6-Letra.png', 'Capturas/Android-1.6-Letra-Ajustes.png',
-    'Capturas/Android-1.7-Reproductor.png', 'Capturas/Android-1.7-Cola.png'
-)
+$common += @('Capturas/Android-1.9-Biblioteca.png')
 $release = $common + @(
     'Surco.apk', 'Servidor/SurcoServidor.exe', 'Servidor/runtime/qjs.exe',
     'Servidor/runtime/LICENSE-QuickJS.txt', 'Servidor/runtime/yt_dlp_ejs/__init__.py',

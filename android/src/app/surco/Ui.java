@@ -16,9 +16,9 @@ import org.json.JSONObject;
 
 final class Ui {
     final MainActivity host;
-    final Typeface pixel, mono, bold, press;
+    final Typeface pixel, mono, bold, press, medium;
     final boolean dark, oled;
-    final int paper, ink, onInk, muted, line, panel, field, outline, wave, good, warn, bad;
+    final int favorite, paper, ink, onInk, muted, line, panel, field, outline, wave, good, warn, bad;
     final LruCache<String,Bitmap> cache=new LruCache<String,Bitmap>(24*1024*1024) {
         @Override protected int sizeOf(String k,Bitmap b){ return b.getAllocationByteCount(); }
     };
@@ -35,25 +35,26 @@ final class Ui {
         host=context;
         this.dark=dark;
         oled="oled".equals(host.getSharedPreferences("surco",0).getString("theme","dark"));
-        paper=oled?Color.BLACK:dark?0xff151619:0xffe7e7e7;
-        ink=dark?0xfff2f1ed:0xff0b0b0b;
-        onInk=dark?0xff121316:0xffffffff;
-        muted=dark?0xffbfc1c8:0xff444444;
-        line=dark?0xff45474f:0xffbdbdbd;
-        panel=oled?Color.BLACK:dark?0xff25272c:0xffd6d6d6;
-        field=oled?0xff111111:dark?0xff202227:0xfff8f8f8;
-        outline=dark?0xff797c87:0xff828282;
-        wave=dark?0xff71747f:0xff818181;
-        good=dark?0xff73d5a3:0xff15794c;
-        warn=dark?0xffffc16b:0xff9f6900;
-        bad=dark?0xffff9286:0xffa44335;
-        pixel=font("jersey");mono=font("mono");bold=font("mono-bold");press=font("press");
+        paper=oled?Color.BLACK:dark?0xff171731:0xffebeff8;
+        ink=dark?Color.WHITE:0xff101126;
+        onInk=dark?0xff0d0f20:Color.WHITE;
+        muted=dark?0xdbffffff:0xcf111127;
+        line=dark?0x32ffffff:0x301d2044;
+        panel=dark?0x26ffffff:0x94ffffff;
+        field=dark?0x480d1025:0xaaffffff;
+        outline=dark?0x85ffffff:0x72212640;
+        wave=dark?0x55ffffff:0x550e1028;
+        favorite=dark?0xffffb6d1:0xffb31252;
+        good=dark?0xffa3ffd7:0xff005537;
+        warn=dark?0xffffd297:0xff763d00;
+        bad=dark?0xffffb1ac:0xff8b1527;
+        mono=font(470); medium=font(590); bold=font(700); pixel=font(760); press=font(810);
     }
     AlertDialog.Builder dialog(){return new AlertDialog.Builder(host);}
     RadioGroup themeChoice(){
         RadioGroup choices=new RadioGroup(host);
         choices.setOrientation(RadioGroup.HORIZONTAL);
-        choices.setBackground(shape(panel,14,line,1));
+        choices.setBackground(glass(30));
         int edge=dp(4);
         choices.setPadding(edge,edge,edge,edge);
         String selected=host.getSharedPreferences("surco",0).getString("theme","dark");
@@ -71,7 +72,7 @@ final class Ui {
             item.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             item.setTextColor(active?onInk:ink);
             item.setBackground(new RippleDrawable(ColorStateList.valueOf(0x44777777),
-                    shape(active?ink:Color.TRANSPARENT,10,0,0),shape(-1,10,0,0)));
+                    shape(active?ink:Color.TRANSPARENT,25,0,0),shape(-1,25,0,0)));
             item.setOnClickListener(v->{
                 if(active)return;
                 host.getSharedPreferences("surco",0).edit().putString("theme",mode).apply();
@@ -83,7 +84,13 @@ final class Ui {
         return choices;
     }
     void destroy(){images.shutdownNow();cache.evictAll();}
-    private Typeface font(String file){return Typeface.createFromAsset(host.getAssets(),"fonts/"+file+".ttf");}
+    private Typeface font(int weight){
+        Typeface face=new Typeface.Builder(host.getAssets(),"fonts/dm-sans.ttf")
+                .setFontVariationSettings("'wght' "+weight).build();
+        return face!=null?face:(weight>=600?Typeface.DEFAULT_BOLD:Typeface.DEFAULT);
+    }
+    LiquidGlass glass(float radius){return new LiquidGlass(this,radius,false);}
+    LiquidGlass lens(float radius){return new LiquidGlass(this,radius,true);}
     int dp(float n){return Math.round(host.getResources().getDisplayMetrics().density*n);}
     TextView label(String text,int size){
         TextView v=new TextView(host);
@@ -92,7 +99,7 @@ final class Ui {
         return v;
     }
     TextView title(String text,int size){
-        TextView v=label(text,size);v.setTypeface(pixel);return v;
+        TextView v=label(text,size);v.setTypeface(pixel);v.setLetterSpacing(-.045f);return v;
     }
     void single(TextView v){v.setSingleLine(true);v.setEllipsize(TextUtils.TruncateAt.END);}
     LinearLayout row(){
@@ -112,7 +119,7 @@ final class Ui {
         TextView v=label(text,13);v.setTypeface(bold);v.setTextColor(filled?onInk:ink);
         v.setMinHeight(dp(47));v.setPadding(dp(8),dp(8),dp(8),dp(8));v.setGravity(Gravity.CENTER);
         v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55888888),
-            shape(filled?ink:Color.TRANSPARENT,11,ink,1.5f),null));
+            filled?shape(ink,50,0,0):glass(50),shape(-1,50,0,0)));
         if(action!=null)v.setOnClickListener(a->action.run());return v;
     }
     Bitmap asset(String name){
@@ -142,7 +149,7 @@ final class Ui {
         if(key.equals(v.getTag(ART_TAG)))return;
         v.setTag(ART_TAG,key);
         v.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        v.setBackground(shape(line,5,0,0));v.setClipToOutline(true);
+        v.setBackground(shape(line,99,0,0));v.setClipToOutline(true);
         Bitmap ready=cache.get(key);
         v.setImageBitmap(ready!=null?ready:asset("fallback"));
         if(ready!=null||id.isEmpty()||(!id.startsWith("demo")&&!track.optBoolean("cover")))return;
@@ -161,7 +168,7 @@ final class Ui {
         });
     }
     // Separate from the small list thumbnails. Only the active song needs a large image.
-    void playerCover(JSONObject track,java.util.function.Consumer<Bitmap> ready){
+    void playerCover(JSONObject track,java.util.function.BiConsumer<Bitmap,Bitmap> ready){
         if(track==null)return;
         String id=track.optString("id");
         if(!id.startsWith("demo")&&!track.optBoolean("cover"))return;
@@ -176,7 +183,9 @@ final class Ui {
             while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>1024)opts.inSampleSize*=2;
             try(InputStream in=cover(id)){
                 Bitmap image=BitmapFactory.decodeStream(in,null,opts);
-                if(image!=null)host.runOnUiThread(()->{if(!host.isDestroyed())ready.accept(image);});
+                if(image==null)return;
+                Bitmap blur=oled?null:LiquidGlass.blur(image);
+                host.runOnUiThread(()->{if(!host.isDestroyed())ready.accept(image,blur);});
             }catch(IOException ignored){}
         });
     }

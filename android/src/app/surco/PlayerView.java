@@ -15,11 +15,13 @@ final class PlayerView extends LinearLayout {
     private final Record deck;
     private final LyricsView lyrics;
     private final LyricIcon lyricButton;
-    private final LinearLayout controls, artistRow, timeline;
+    private final LinearLayout controls, artistRow, actions, dock, upNext;
+    private final FrameLayout timeline;
     private final Wave wave;
-    private final TextView title,artist,number,elapsed,total;
-    private final ImageView like,play,shuffle;
-    private final View shuffleDot;
+    private final TextView title,artist,nextTitle,nextCaption,elapsed,total,repeatOne;
+    private final ImageView like,play,shuffle,repeat,nextCover;
+    private final View shuffleDot,repeatDot,queue;
+    private final int controlHeight;
     private final boolean compact, landscape;
     private final int touchSlop;
     private float startX,startY;
@@ -35,8 +37,9 @@ final class PlayerView extends LinearLayout {
         touchSlop=ViewConfiguration.get(host).getScaledTouchSlop();
         landscape=getResources().getConfiguration().orientation==2;
         compact=landscape||getResources().getConfiguration().screenHeightDp<720;
-        int pad=host.side();
-        setPadding(pad,dp(7),pad,dp(12));
+        int pad=Math.min(dp(25),host.side()+dp(5));
+        setPadding(pad,0,pad,dp(landscape?5:12));
+        controlHeight=dp(compact?255:308);
         setClipChildren(false);
         setClipToPadding(false);
         setOrientation(landscape?HORIZONTAL:VERTICAL);
@@ -51,103 +54,145 @@ final class PlayerView extends LinearLayout {
         if(landscape){
             addView(deck,new LayoutParams(0,-1,0.95f));
             addView(lyrics,new LayoutParams(0,-1,0.95f));
-            controls.setPadding(dp(19),0,0,0);
+            controls.setPadding(dp(10),0,0,0);
             addView(controls,new LayoutParams(0,-1,1));
         }else{
             addView(deck,new LayoutParams(-1,0,1));
             addView(lyrics,new LayoutParams(-1,0,1));
-            addView(controls,new LayoutParams(-1,dp(compact?221:240)));
+            addView(controls,new LayoutParams(-1,controlHeight));
         }
-        gap(controls,0.7f);
         LinearLayout line=ui.row();
-        title=ui.title("",compact?37:43);ui.single(title);
+        title=ui.title("",compact?37:47);
+        title.setTypeface(ui.medium);title.setLetterSpacing(-.055f);
+        fit(title,20,compact?37:47);
         title.setOnClickListener(v->{if(!id.isEmpty())host.details(id);});
-        like=ui.imageButton("heart","Favorita",44,29,false,()->{if(!id.isEmpty())host.send("favorite","id",id);});
+        like=ui.imageButton("heart","Favorita",44,23,false,()->{if(!id.isEmpty())host.send("favorite","id",id);});
+        like.setBackground(ui.lens(24));
         line.addView(title,fill());line.addView(like);
-        controls.addView(line,-1,dp(compact?40:48));
+        controls.addView(line,-1,dp(compact?44:55));
         artistRow=ui.row();
-        artist=ui.label("",12);artist.setTypeface(ui.bold);ui.single(artist);
-        artist.setBackground(ui.shape(ui.ink,30,0,0));
-        artist.setPadding(dp(12),dp(3),dp(12),dp(4));artist.setTextColor(ui.onInk);
-        FrameLayout artistBox=new FrameLayout(host);
-        artistBox.addView(artist,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER_VERTICAL));
-        artistBox.setPadding(0,0,dp(6),0);artistRow.addView(artistBox,fill());
-        number=ui.label("",12);number.setTypeface(ui.bold);
-        number.setGravity(Gravity.CENTER_VERTICAL);
-        number.setCompoundDrawablesWithIntrinsicBounds(queueIcon(),null,null,null);
-        number.setCompoundDrawablePadding(dp(5));
-        number.setPadding(dp(9),0,dp(2),0);
-        number.setFocusable(true);
-        number.setOnClickListener(v->host.go("queue"));
-        artistRow.addView(number,-2,-1);
-        controls.addView(artistRow,-1,dp(40));
-        gap(controls,1.3f);
-        timeline=ui.row();
-        elapsed=ui.label("0:00",11);elapsed.setTypeface(ui.press);
-        total=ui.label("0:00",11);total.setTypeface(ui.press);
+        artist=ui.label("",compact?17:19);artist.setTypeface(ui.medium);ui.single(artist);
+        artist.setLetterSpacing(-.02f);artist.setTextColor(ui.muted);
+        artistRow.addView(artist,fill());
+        controls.addView(artistRow,-1,dp(compact?22:26));
+
+        gap(controls,.8f);
+        timeline=new FrameLayout(host);
         wave=new Wave();
-        timeline.addView(elapsed,-2,-1);
-        LayoutParams wp=fill();wp.setMargins(dp(15),0,dp(15),0);timeline.addView(wave,wp);
-        timeline.addView(total,-2,-1);
-        controls.addView(timeline,-1,dp(compact?40:49));
-        gap(controls,1.35f);
-        LinearLayout actions=ui.row();
-        lyricButton=new LyricIcon();
-        lyricButton.setFocusable(true);
-        lyricButton.setContentDescription("Mostrar letra");
-        lyricButton.setOnClickListener(v->showLyrics(!showingLyrics()));
-        actions.addView(lyricButton,dp(44),dp(44));
+        timeline.addView(wave,-1,-1);
+        elapsed=ui.label("0:00",12);total=ui.label("0:00",12);
+        for(TextView timer:new TextView[]{elapsed,total}){
+            timer.setTypeface(ui.bold);timer.setTextColor(ui.muted);
+            timer.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            timeline.addView(timer,new FrameLayout.LayoutParams(-2,-2,
+                Gravity.BOTTOM|(timer==elapsed?Gravity.START:Gravity.END)));
+        }
+        controls.addView(timeline,-1,dp(compact?48:55));
+        gap(controls,1.3f);
+        actions=ui.row();
+        actions.setBackground(ui.lens(48));
+        actions.setPadding(dp(6),0,dp(6),0);
+        shuffle=ui.imageButton("shuffle","Aleatorio",44,21,false,()->host.send("shuffle"));
+        shuffleDot=new View(host);shuffleDot.setBackground(ui.shape(ui.ink,6,0,0));
+        actions.addView(mode(shuffle,shuffleDot),dp(44),dp(44));
         actions.addView(new Space(host),fill());
-        actions.addView(ui.imageButton("prev","Anterior",44,27,false,()->host.playAction("prev")));
+        actions.addView(ui.imageButton("prev","Anterior",44,24,false,()->host.playAction("prev")));
         actions.addView(new Space(host),fill());
-        int size=compact?56:66;
-        play=ui.imageButton("play","Reproducir",size,size*46/100,true,()->host.playAction("toggle"));
+        int size=compact?54:66;
+        play=ui.imageButton("play","Reproducir",size,size*42/100,true,()->host.playAction("toggle"));
         play.setBackground(ui.shape(ui.ink,60,0,0));
         actions.addView(play);
         actions.addView(new Space(host),fill());
-        actions.addView(ui.imageButton("next","Siguiente",44,27,false,()->host.playAction("next")));
+        actions.addView(ui.imageButton("next","Siguiente",44,24,false,()->host.playAction("next")));
         actions.addView(new Space(host),fill());
-        FrameLayout random=new FrameLayout(host);
-        shuffle=ui.imageButton("shuffle","Aleatorio",44,23,false,()->host.send("shuffle"));
-        random.addView(shuffle,new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.CENTER));
-        shuffleDot=new View(host);shuffleDot.setBackground(ui.shape(ui.ink,6,0,0));
-        random.addView(shuffleDot,new FrameLayout.LayoutParams(dp(5),dp(5),Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM));
-        actions.addView(random,dp(44),dp(45));
-        controls.addView(actions,-1,dp(size));
-        // Anchor the playback row to the same bottom inset in both modes.
-        controls.addView(new Space(host),-1,dp(8));
+        repeat=ui.imageButton("repeat","Activar repetición",44,21,false,()->host.send("repeat"));
+        repeatDot=new View(host);repeatDot.setBackground(ui.shape(ui.ink,6,0,0));
+        FrameLayout loop=mode(repeat,repeatDot);
+        repeatOne=ui.label("1",9);repeatOne.setGravity(Gravity.CENTER);
+        repeatOne.setTypeface(ui.press);repeatOne.setBackground(ui.shape(ui.ink,12,0,0));repeatOne.setTextColor(ui.onInk);
+        loop.addView(repeatOne,new FrameLayout.LayoutParams(dp(14),dp(14),Gravity.TOP|Gravity.END));
+        actions.addView(loop,dp(44),dp(44));
+        controls.addView(actions,-1,dp(size+14));
+
+        gap(controls,1.2f);
+        dock=ui.row();dock.setGravity(Gravity.CENTER);
+        int button=compact?48:56, thumb=button-16;
+        lyricButton=new LyricIcon();
+        lyricButton.setBackground(ui.lens(36));
+        lyricButton.setFocusable(true);
+        lyricButton.setContentDescription("Mostrar letra");
+        lyricButton.setOnClickListener(v->showLyrics(!showingLyrics()));
+        dock.addView(lyricButton,dp(button),dp(button));
+        upNext=ui.row();
+        upNext.setBackground(ui.lens(40));
+        upNext.setPadding(dp(8),0,dp(12),0);
+        upNext.setOnClickListener(v->host.playAction("next"));
+        nextCover=new ImageView(host);
+        upNext.addView(nextCover,dp(thumb),dp(thumb));
+        LinearLayout names=ui.column();names.setGravity(Gravity.CENTER_VERTICAL);
+        names.setPadding(dp(8),0,0,0);
+        nextCaption=ui.label("A continuación",11);nextCaption.setTextColor(ui.muted);
+        nextTitle=ui.title("",14);nextTitle.setLetterSpacing(-.02f);
+        fit(nextCaption,9,11);ui.single(nextTitle);
+        names.addView(nextCaption,-1,dp(15));names.addView(nextTitle,-1,-2);
+        upNext.addView(names,fill());
+        LayoutParams following=new LayoutParams(0,dp(button),1);
+        following.setMargins(dp(10),0,dp(10),0);
+        dock.addView(upNext,following);
+        queue=ui.imageButton("queue","Cola",button,23,false,()->host.go("queue"));
+        queue.setBackground(ui.lens(36));dock.addView(queue);
+        int available=getResources().getConfiguration().screenWidthDp;
+        controls.addView(dock,landscape||available<364?-1:dp(294),dp(button));
+        controls.setGravity(Gravity.CENTER);
         refreshStyle();
     }
-    private android.graphics.drawable.Drawable queueIcon(){
-        android.graphics.drawable.BitmapDrawable icon=new android.graphics.drawable.BitmapDrawable(
-            getResources(),Bitmap.createScaledBitmap(ui.asset("queue"),dp(16),dp(16),true));
-        icon.setTint(ui.ink);
-        return icon;
+    private void fit(TextView v,int min,int max){
+        ui.single(v);v.setHorizontallyScrolling(false);
+        v.setAutoSizeTextTypeUniformWithConfiguration(min,max,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+    }
+    private FrameLayout mode(ImageView button,View dot){
+        FrameLayout group=new FrameLayout(host);
+        group.addView(button,new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.CENTER));
+        group.addView(dot,new FrameLayout.LayoutParams(dp(5),dp(5),Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM));
+        return group;
     }
     void refreshStyle(){
         int accent=host.appearance.accent();
-        artist.setBackground(ui.shape(accent,30,0,0));
-        play.setBackground(ui.shape(accent,60,0,0));
         shuffleDot.setBackground(ui.shape(accent,6,0,0));
-        like.setColorFilter(like.isSelected()?accent:ui.ink);
+        repeatDot.setBackground(ui.shape(accent,6,0,0));
+        like.setColorFilter(like.isSelected()?ui.favorite:ui.ink);
         wave.invalidate();deck.invalidate();lyricButton.invalidate();
+        for(View v:new View[]{like,actions,upNext,queue})v.invalidate();
     }
     void update(JSONObject s,JSONObject now){
         id=now==null?"":now.optString("id");
         boolean loading=!s.has("tracks");
         String name=loading?"Cargando…":now==null?"Sin canciones":now.optString("title");
-        title.setText(name);title.setTextSize(name.length()>18?30:compact?37:43);
+        title.setText(name);
         artist.setText(loading?"Surco":now==null?"Añade música":now.optString("artist"));
         lyricButton.setVisibility(now==null?INVISIBLE:VISIBLE);
         if(now==null&&!loading)showLyrics(false);
         if(showingLyrics()&&now!=null)lyrics.bind(id);
         JSONArray q=s.optJSONArray("queue");
         int i=0;if(q!=null)for(int k=0;k<q.length();k++)if(id.equals(q.optString(k)))i=k+1;
-        number.setText(i+" / "+(q==null?0:q.length()));
-        number.setContentDescription("Abrir cola de reproducción, "+number.getText());
+        int count=q==null?0:q.length(),mode=s.optInt("repeat",0);
+        queue.setContentDescription("Abrir cola de reproducción, "+i+" / "+count);
+        boolean stoppedAtEnd=mode==0&&i==count;
+        JSONObject next=count==0?null:host.find(q.optString(mode==2?Math.max(0,i-1):i%count));
+        boolean again=next!=null&&mode==2;
+        boolean manual=stoppedAtEnd||again;
+        nextCaption.setText(again?"En repetición":stoppedAtEnd?"Reiniciar cola":"A continuación");
+        nextTitle.setText(next!=null?next.optString("title"):"Añadir música");
+        upNext.setContentDescription((manual?"Reiniciar ":"Siguiente ")+nextTitle.getText());
+        upNext.setOnClickListener(v->{if(again)host.send("seek","position",0);else host.playAction("next");});
+        ui.art(nextCover,next);
+        repeat.setSelected(mode!=0);
+        repeatDot.setVisibility(mode==0?INVISIBLE:VISIBLE);
+        repeatOne.setVisibility(mode==2?VISIBLE:GONE);
+        repeat.setContentDescription(mode==0?"Repetición desactivada":mode==1?"Repetir cola":"Repetir canción");
         boolean fav=now!=null&&now.optBoolean("favorite");
         like.setSelected(fav);
-        like.setColorFilter(fav?host.appearance.accent():ui.ink);
+        like.setColorFilter(fav?ui.favorite:ui.ink);
         like.setImageBitmap(ui.asset(fav?"liked":"heart"));
         like.setContentDescription(fav?"Quitar de favoritas":"Añadir a favoritas");
         boolean playing=s.optBoolean("playing");
@@ -187,10 +232,12 @@ final class PlayerView extends LinearLayout {
         boolean reading=showingLyrics();
         artistRow.setVisibility(reading?GONE:VISIBLE);
         timeline.setVisibility(reading?GONE:VISIBLE);
+        dock.setVisibility(reading?GONE:VISIBLE);
+        actions.setBackground(reading?null:ui.lens(48));
+        actions.setPadding(dp(6),0,dp(6),0);
         if(!landscape){
             LayoutParams box=(LayoutParams)controls.getLayoutParams();
-            int hidden=artistRow.getLayoutParams().height+timeline.getLayoutParams().height;
-            box.height=dp(compact?221:240)-(reading?hidden:0);
+            box.height=reading?dp(compact?124:153):controlHeight;
             controls.requestLayout();
         }
         if(isAttachedToWindow())host.readingLyrics(reading);
@@ -285,12 +332,9 @@ final class PlayerView extends LinearLayout {
         @Override protected void onDraw(Canvas c){
             c.save();
             c.translate(getWidth()/2f,getHeight()/2f);
-            c.scale(getWidth()/40f,getHeight()/40f);
-            pen.setStyle(showingLyrics()?Paint.Style.FILL:Paint.Style.STROKE);
-            pen.setColor(ui.ink);
-            c.drawCircle(0,0,15,pen);
+            c.scale(getWidth()/38f,getHeight()/38f);
             pen.setStyle(Paint.Style.STROKE);
-            pen.setColor(showingLyrics()?ui.onInk:ui.ink);
+            pen.setColor(ui.ink);
             c.translate(-8,-8);
             c.drawPath(bubble,pen);
             c.drawLine(4.5f,5,11.5f,5,pen);c.drawLine(4.5f,8,9,8,pen);c.restore();
@@ -317,15 +361,18 @@ final class PlayerView extends LinearLayout {
             paint.setStrokeCap(Paint.Cap.ROUND);
         }
         @Override protected void onDraw(Canvas c){
-            int n=heights!=null&&heights.length()>0?heights.length():34;
-            int accent=host.appearance.accent();
-            float center=getHeight()/2f,step=getWidth()/(float)n;
-            paint.setStrokeWidth(Math.min(dp(3),step*.48f));
-            for(int i=0;i<n;i++){
-                float h=heights==null?12:heights.optInt(i,12);
-                float dy=center*h*.0084f,x=(i+.5f)*step;
-                paint.setColor(i<n*fraction?accent:ui.wave);
-                c.drawLine(x,center-dy,x,center+dy,paint);
+            int count=heights==null||heights.length()==0?34:heights.length();
+            float step=getWidth()/(float)count;
+            float stroke=Math.min(dp(5),step*.42f);
+            float center=(getHeight()-Math.max(elapsed.getHeight(),total.getHeight()))*.5f;
+            float peak=Math.max(0,center-stroke*.5f-dp(2));
+            paint.setStrokeWidth(stroke);
+            for(int i=0;i<count;i++){
+                int level=heights==null?12:heights.optInt(i,12);
+                float half=peak*Math.min(100,Math.max(0,level))*.01f;
+                float x=(i+.5f)*step;
+                paint.setColor(i<count*fraction?ui.ink:ui.wave);
+                c.drawLine(x,center-half,x,center+half,paint);
             }
         }
         @Override public boolean onTouchEvent(MotionEvent e){
@@ -333,7 +380,7 @@ final class PlayerView extends LinearLayout {
             int a=e.getActionMasked();
             if(a==MotionEvent.ACTION_CANCEL){drag=false;lyrics.dragging(false);return true;}
             drag=true;
-            fraction=Math.min(1,Math.max(0,e.getX()/getWidth()));
+            fraction=Math.min(1,Math.max(0,e.getX()/Math.max(1,getWidth())));
             elapsed.setText(fmt(Math.round(duration*fraction)));
             if(showingLyrics()){
                 lyrics.dragging(true);

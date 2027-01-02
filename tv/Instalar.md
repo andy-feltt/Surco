@@ -1,17 +1,17 @@
-# Surco 1.8.1 para LG webOS TV 6 o posterior
+# Surco 1.9.0 para LG webOS TV 6 o posterior
 
-Surco se instala desde Windows mediante **Developer Mode** de LG. Elige `Surco-1.8.1-Windows-Android-LG.zip` para obtener el reproductor de Windows y el servidor junto con la app de TV. Si ya actualizaste Windows, puedes usar `Surco-LG-webOS.zip`. La sesión de desarrollador tiene una duración limitada. Para conservar Surco en el televisor, renuévala antes de que venza.
+Surco se instala desde Windows mediante **Developer Mode** de LG. Elige `Surco-1.9.0-Windows-Android-LG.zip` para obtener el reproductor de Windows y el servidor junto con la app de TV. Si ya actualizaste Windows, puedes usar `Surco-LG-webOS.zip`. La sesión de desarrollador tiene una duración limitada. Para conservar Surco en el televisor, renuévala antes de que venza.
 
 ## Si ya usabas una versión anterior
 
 1. Cierra Surco en la TV y en Windows. Si iniciaste el servidor por separado, cierra también su consola con **Ctrl+C**.
-2. Extrae el paquete completo 1.8.1 en una carpeta nueva y abre `SurcoPC/Surco.exe` desde ahí. Conserva toda la carpeta `SurcoPC`, incluido su servidor. La biblioteca de Windows queda en tu perfil.
-3. En **Developer Mode** comprueba que la sesión esté activa y enciende **Key Server**. Repite el [paso 3](#3-instala-y-abre-surco) con el instalador nuevo. Usa el IPK 1.8.1 y vuelve a vincular la PC si la TV lo pide.
+2. Extrae el paquete completo 1.9.0 en una carpeta nueva y abre `SurcoPC/Surco.exe` desde ahí. Conserva toda la carpeta `SurcoPC`, incluido su servidor. La biblioteca de Windows queda en tu perfil.
+3. En **Developer Mode** comprueba que la sesión esté activa y enciende **Key Server**. Repite el [paso 3](#3-instala-y-abre-surco) con el instalador nuevo. Usa el IPK 1.9.0 y vuelve a vincular la PC si la TV lo pide.
 4. [Prueba el audio](#comprobar-el-audio) con una canción de muestra y otra compartida. Si también usas Android, instala el nuevo APK sobre el anterior para conservar la biblioteca.
 
 ## 1. Prepara la PC
 
-1. Extrae el ZIP. Deja juntos `Instalar en LG.cmd`, `Instalar-en-LG.ps1` y `app.surco.tv_1.8.1_all.ipk` dentro de `tv`. Si descargaste el código fuente, primero genera el IPK con `tv/compilar.ps1` siguiendo `docs/Compilar.md`.
+1. Extrae el ZIP. Deja juntos `Instalar en LG.cmd`, `Instalar-en-LG.ps1` y `app.surco.tv_1.9.0_all.ipk` dentro de `tv`. Si descargaste el código fuente, primero genera el IPK con `tv/compilar.ps1` siguiendo `docs/Compilar.md`.
 2. Si falta Node.js, instala la [versión LTS actual para Windows](https://nodejs.org/es/download). La [CLI 3.2.6 de LG](https://www.npmjs.com/package/@webos-tools/cli/v/3.2.6) requiere Node.js 20 o superior.
 3. Si no tienes la CLI de LG, abre **Símbolo del sistema** desde Inicio y ejecuta el siguiente comando una sola vez.
 
@@ -38,11 +38,11 @@ El asistente usa los [comandos oficiales de LG](https://webostv.developer.lge.co
 
 ## 4. Escucha tu biblioteca
 
-Las tres canciones de muestra funcionan sin la PC. **Marea baja** incluye una letra de ejemplo. Para usar tu música, cierra las versiones anteriores de Surco y abre **SurcoPC/Surco.exe** de la versión 1.8.1 con el servidor 1.8.0. En **Ajustes → Sincronización con Android y TV** activa **Sincronizar biblioteca**. Espera a que termine la sincronización de las canciones.
+Las tres canciones de muestra funcionan sin la PC. **Marea baja** incluye una letra de ejemplo. Para usar tu música, cierra las versiones anteriores de Surco y abre **SurcoPC/Surco.exe** de la versión 1.9.0 con el servidor 1.9.0. En **Ajustes → Sincronización con Android y TV** activa **Sincronizar biblioteca**. Espera a que termine la sincronización de las canciones.
 
 En la TV, abre **Vincular PC**. Introduce la dirección de **la PC** con su puerto y la clave de **12 caracteres** que muestra Surco en Windows. Pulsa **Conectar**. La TV recuerda estos datos. Para borrarlos, selecciona **PC conectada → Desvincular**. Usa únicamente una red privada de confianza, ya que el servidor local utiliza HTTP sin cifrar. No abras el puerto en el router.
 
-El primer enlace en la TV se hace con el mando y la clave. El QR que muestra la PC sirve para vincular Android. Tras guardar el enlace con el servidor 1.8.0, Surco comprueba su identidad. Si cambia la IP, también prueba el nombre local de la PC y verifica la respuesta antes de guardar la dirección nueva. Esta recuperación requiere que la TV resuelva nombres `.local` en tu red y disponga de Web Crypto. Si no logra encontrarla, corrige el campo **Dirección de la PC** y pulsa **Reconectar**. Conserva la clave y la cola al hacerlo.
+El primer enlace en la TV se hace con el mando y la clave. El QR que muestra la PC sirve para vincular Android. Tras guardar el enlace con el servidor 1.9.0, Surco comprueba su identidad. Si cambia la IP, también prueba el nombre local de la PC y verifica la respuesta antes de guardar la dirección nueva. Esta recuperación requiere que la TV resuelva nombres `.local` en tu red y disponga de Web Crypto. Si no logra encontrarla, corrige el campo **Dirección de la PC** y pulsa **Reconectar**. Conserva la clave y la cola al hacerlo.
 
 Mantén la PC encendida y Surco abierto para escuchar tu biblioteca. El servidor usa FFmpeg para generar un MP3 temporal de 192 kb/s a partir del Opus original, que conserva intacto. La preparación puede tardar unos segundos. El máximo por pista es de 64 MiB de MP3, unos 46 minutos. Se eligió este formato por la [compatibilidad de audio de LG](https://webostv.developer.lge.com/develop/specifications/video-audio-60).
 
@@ -51,14 +51,16 @@ Desde 1.6.1, el servidor entrega una dirección temporal, válida para una canci
 ### Comprobar el audio
 
 1. Selecciona **Marea baja** y pulsa **OK**. Comprueba que avanza el contador y suena la música. Esta prueba usa el audio incluido en la TV y funciona sin el servidor.
-2. Elige una canción de tu biblioteca que hayas importado desde la PC o el teléfono. Espera a que se prepare el audio. Pausa, reanuda y adelanta diez segundos desde la onda.
+2. Elige una canción de tu biblioteca que hayas importado desde la PC o el teléfono. Espera a que se prepare el audio. Pausa, reanuda y adelanta diez segundos desde la onda de sonido.
 3. Si algo falla, anota el mensaje completo de la pantalla y en cuál de las dos pruebas ocurrió. Usa la tabla de diagnóstico de esta guía para localizar el problema.
 
 ### Usar el mando
 
 - Muévete con las flechas hasta el control resaltado y pulsa **OK**. También puedes usar el puntero del Magic Remote. **Atrás** cierra primero las opciones abiertas.
-- En la onda, pulsa **OK**, usa **←** o **→** para saltar diez segundos y vuelve a pulsar **OK** para terminar.
-- El corazón comparte las favoritas. El icono de diálogo alterna entre el tocadiscos y los versos. Con el foco en los versos usa **↑** o **↓** y pulsa **OK** para saltar a ese momento de la canción.
+- Surco abre **Sonando** con el foco en reproducción. Pulsa **↑** para ir a la onda de sonido, **↑** de nuevo para llegar al corazón y una vez más para elegir una pestaña del menú. En la onda, pulsa **OK**, usa **←** o **→** para saltar diez segundos y vuelve a pulsar **OK** para terminar.
+- La onda muestra el perfil de cada pista. Con servidores anteriores o pistas sin datos de amplitud, la TV conserva la onda clásica de Surco y marca el avance de la reproducción.
+- Pulsa **↓** desde reproducción para ver la siguiente pista. **OK** la reproduce, **←** lleva a la letra y **→** al botón de la cola. Para volver a **Biblioteca** desde **Sonando**, pulsa **Atrás**. Elige **Ver reproductor** o la canción de la barra inferior para regresar a **Sonando**.
+- El corazón comparte las favoritas. El icono de diálogo alterna entre el reproductor y los versos. Con el foco en los versos usa **↑** o **↓** y pulsa **OK** para saltar a ese momento de la canción.
 - En la letra, el botón de deslizadores abre los ajustes. En letras sincronizadas, **−** adelanta medio segundo, **+** retrasa medio segundo y el valor central restablece el ajuste.
 - Con la PC vinculada, **Cambiar · LRCLIB** consulta [LRCLIB](https://lrclib.net/docs) por Internet usando el título y el artista. Pulsa **OK** en el resultado que quieras guardar en tus dispositivos. Para importar un archivo LRC o TXT usa Android o Windows.
 
@@ -70,14 +72,15 @@ Abre **Estadísticas** y usa **← →** u **OK** en el selector superior para a
 
 - El contador registra el tiempo de escucha desde que instalas la actualización. Las pausas y los saltos de posición quedan fuera. Una reproducción cuenta al escuchar 30 segundos o la mitad de una pista corta. Un cambio manual de canción antes del 90 % se registra como salto si la pista ya sonó.
 - Los artistas y géneros se ordenan por tiempo de escucha. Solo se clasifican los géneros que figuran en los metadatos de la pista. El gráfico agrupa el tiempo por hora local. La TV muestra el artista y el género predominantes de los tres meses más recientes con actividad.
-- La TV guarda sus propias cifras y las comparte cuando se conecta al servidor 1.8.0. Si está sin conexión, muestra la última copia disponible. **Desvincular** retira de la TV los resúmenes de los demás equipos. Las escuchas históricas de esta TV se conservan en el televisor y las ya compartidas permanecen en el servidor.
+- La TV guarda sus propias cifras y las comparte cuando se conecta al servidor 1.9.0. Si está sin conexión, muestra la última copia disponible. **Desvincular** retira de la TV los resúmenes de los demás equipos. Las escuchas históricas de esta TV se conservan en el televisor y las ya compartidas permanecen en el servidor.
 
 ### Personalizar el reproductor
 
 Abre **Estilo** en la parte superior o mantén pulsado el botón **OK** con el puntero sobre el reproductor. Usa **↑ ↓** para recorrer las opciones y **← →** u **OK** para cambiar el valor. La vista de la izquierda se actualiza al instante. El televisor recuerda tus elecciones entre sesiones. **Restablecer** recupera el aspecto original.
 
-- Elige **Tocadiscos**, **Casete**, **CD** o **Portada**. En el tocadiscos puedes combinar seis discos con bases de estilo clásico, moderno, de madera, metálico o minimalista.
-- **Carátula en el vinilo** sustituye la etiqueta central por la imagen de la canción. **Colores de la portada** resalta los tonos de la canción en el degradado, los filtros y los controles de reproducción. Un contorno blanco indica dónde está el foco del mando. Con **Modo OLED** el fondo queda negro y los controles conservan el color de la portada. Las canciones compartidas con una imagen JPEG o PNG integradas necesitan el servidor 1.7.0 o posterior para mostrarla.
+- En una instalación nueva, **Liquid Glass** muestra un disco transparente con la portada en el centro. Si actualizas y conservas otro reproductor, selecciona **Estilo → Reproductor → Liquid Glass** para probarlo.
+- También puedes elegir **Tocadiscos**, **Casete**, **CD** o **Portada**. En el tocadiscos puedes combinar seis discos con bases de estilo clásico, moderno, de madera, metálico o minimalista. **Carátula en el vinilo** sustituye la etiqueta central por la imagen de la canción.
+- **Colores de la portada** usa la imagen como fondo en **Sonando** y resalta sus tonos en el resto de las vistas. Un contorno blanco indica dónde está el foco del mando. Con **Modo OLED** el fondo queda negro. Las canciones compartidas con una imagen JPEG o PNG integrada necesitan el servidor 1.7.0 o posterior para mostrarla.
 - Con el puntero, arrastra el reproductor a la izquierda para avanzar y a la derecha para volver a la pista anterior. También puedes usar los botones de la barra inferior.
 
 ### Editar la cola
@@ -100,12 +103,12 @@ El orden editado se guarda en la TV. Las búsquedas, los filtros y los cambios d
 | --- | --- |
 | El contador avanza pero no se oye la música | Comprueba el silencio, el volumen y la salida de sonido de la TV con otra app. |
 | Surco pide autorizar el sonido | Selecciona el botón de reproducción y pulsa **OK** en el mando. |
-| Tampoco arranca **Marea baja** | Cierra Surco y vuelve a abrirlo. Si persiste, verifica que instalaste el IPK 1.8.1. Anota el modelo de LG, la versión de webOS y el mensaje exacto. |
-| Las muestras funcionan pero falla la biblioteca | Comprueba que el servidor anterior esté cerrado y que tanto Windows como la TV ejecuten Surco 1.8.1. Usa **Reconectar** y selecciona otra vez la canción. El servidor de Windows necesita `ffmpeg`, `yt-dlp` y `curl.exe` en el `PATH`. Ejecuta `ffmpeg -hide_banner -encoders` y comprueba que aparezca `libmp3lame`. |
+| Tampoco arranca **Marea baja** | Cierra Surco y vuelve a abrirlo. Si persiste, verifica que instalaste el IPK 1.9.0. Anota el modelo de LG, la versión de webOS y el mensaje exacto. |
+| Las muestras funcionan pero falla la biblioteca | Comprueba que el servidor anterior esté cerrado y que tanto Windows como la TV ejecuten Surco 1.9.0. Usa **Reconectar** y selecciona otra vez la canción. El servidor de Windows necesita `ffmpeg`, `yt-dlp` y `curl.exe` en el `PATH`. Ejecuta `ffmpeg -hide_banner -encoders` y comprueba que aparezca `libmp3lame`. |
 | Solo falla una pista | Prueba a reproducirla en Windows y comprueba que terminó de sincronizarse. Prueba otra canción más corta por si el MP3 supera el límite de tamaño. |
 | La pista deja de sonar tras cambiar la red o una pausa larga | Comprueba la dirección de la PC y vuelve a seleccionar la canción para obtener un permiso nuevo. |
 
-Si el reproductor nativo no acepta la dirección temporal o sigue activo el servidor 1.6.0, Surco intenta leer el MP3 completo. Como último recurso puede decodificarlo con Web Audio en los modelos compatibles. Este último método admite archivos de hasta 12 MiB para limitar el uso de memoria del televisor. Para usar el acceso por segmentos, actualiza también Windows a 1.8.1.
+Si el reproductor nativo no acepta la dirección temporal o sigue activo el servidor 1.6.0, Surco intenta leer el MP3 completo. Como último recurso puede decodificarlo con Web Audio en los modelos compatibles. Este último método admite archivos de hasta 12 MiB para limitar el uso de memoria del televisor. Para usar el acceso por segmentos, actualiza también Windows a 1.9.0.
 
 - **No conecta.** Comprueba que **Key Server** siga activo, revisa la IP actual en la TV y vuelve a ejecutar el instalador. Se aceptan direcciones `10.x.x.x`, `172.16.x.x` a `172.31.x.x` y `192.168.x.x`. No hace falta abrir puertos en el router.
 - **Falla la instalación.** Revisa que la sesión esté activa, que haya espacio en la TV y que uses la clave actual. Si descargaste el paquete de nuevo, extrae todo el ZIP.

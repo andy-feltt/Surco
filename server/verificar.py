@@ -147,6 +147,14 @@ def verify_sync(http, data):
     assert catalog({pc: tied})["tracks"][pc] == tied
     assert catalog({pc: saved})["tracks"][pc] == tied
     assert json.loads(Path(data, "catalogo.json").read_bytes())["tracks"][pc] == tied
+    # Un cliente con una favorita anterior puede aportar la onda al catálogo.
+    wave = [10, 100] + list(range(25, 57))
+    assert catalog({pc: dict(fav, wave=wave)})["tracks"][pc] == tied
+    assert http("/sync", {"tracks": {}, "waves": True})["tracks"][pc] == dict(tied, wave=wave)
+    newer = dict(saved, version=tied["version"] + 1)
+    assert catalog({pc: newer})["tracks"][pc] == newer
+    assert catalog({pc: dict(newer, wave=[4])})["tracks"][pc] == newer
+    assert http("/sync", {"tracks": {}, "waves": True})["tracks"][pc] == dict(newer, wave=wave)
     # El audio preparado por /jobs pertenece a la misma caché.
     (cache / f"{yt}.opus").write_bytes(first)
     assert yt not in catalog({})["tracks"]  # La caché antigua no se publica por sí sola.

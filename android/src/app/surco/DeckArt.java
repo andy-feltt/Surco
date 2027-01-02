@@ -116,7 +116,63 @@ final class DeckArt {
         }
         path.lineTo(190,58);path.close();c.drawPath(path,fill(color));
     }
+    private final Shader crystal=new SweepGradient(0,0,new int[]{
+            0x1aebeeff,0x57a3eeff,0xbafffcff,0x50ffc7de,0x08ffffff,
+            0x4feeeaff,0x03f7ffff,0x94ffebff,0x08ffffff,0x30fff1ff,
+            0x07efffff,0x63ffe5bb,0xc5fffcff,0x45ddaaff,0x12d6daff,
+            0x05ffffff,0x60d6c9ff,0x1aebeeff},
+            new float[]{0,.046f,.078f,.09f,.12f,.21f,.33f,.397f,.424f,.48f,
+                        .546f,.568f,.59f,.607f,.66f,.735f,.89f,1});
+    private final Shader lip=new RadialGradient(0,0,190,new int[]{
+            0x39ebf1ff,0x36edefff,0x0effffff,0x17ffffff,0x42eaffff,
+            0x28d5dfff,0x95ffffff,0x4dddeaff,0xcceef7ff},
+            new float[]{0,.235f,.32f,.79f,.91f,.95f,.976f,.987f,1},Shader.TileMode.CLAMP);
+    private final Shader edge=new LinearGradient(-115,-175,95,160,new int[]{
+            0xfcffffff,0x6ff6fcff,0xeeffffff,0x32d9cafa,0xdeffffff},
+            new float[]{0,.32f,.54f,.83f,1},Shader.TileMode.CLAMP);
+    private void liquid(Canvas c,float angle){
+        // The sleeve is refracted in the bevel. The stationary light and rotating
+        // label remain separate, just as they do on a real transparent record.
+        if(style.dynamic&&!ui.oled&&style.blur!=null){
+            c.save();clipDisk(c,190);
+            area.set(-212,-225,212,199);
+            Paint image=bitmap();image.setAlpha(ui.dark?110:67);
+            c.drawBitmap(style.blur,null,area,image);c.restore();
+        }else disk(c,190,fill(ui.dark?0x641c2149:0x44385588));
+        if(style.art!=null){
+            c.save();
+            path.reset();path.addCircle(0,0,188,Path.Direction.CW);path.addCircle(0,0,178,Path.Direction.CCW);
+            c.clipPath(path);c.rotate(182);cover(c,224);c.restore();
+        }
+        disk(c,190,shade(lip));
+        disk(c,189,shade(crystal));
+        for(int j=0;j<23;j++){
+            float r=92+j*3.84f;
+            disk(c,r,stroke(0x40ffffff,.73f));
+            disk(c,r+1.1f,stroke(0x1d35325e,.55f));
+        }
+        disk(c,184,stroke(0x97ebedff,1.2f));
+        disk(c,177,stroke(0x55ffffff,1.2f));
+        Paint beam=shade(edge);
+        beam.setStyle(Paint.Style.STROKE);beam.setStrokeWidth(2.3f);
+        disk(c,189,beam);
+        disk(c,99,fill(0x23e8e8ff));
+        disk(c,99,stroke(0x80ffffff,2));
+        disk(c,84,stroke(0xc5ffffff,1.6f));
+        disk(c,80,stroke(0x6434325d,4));
+        c.save();c.rotate(angle);clipDisk(c,78);cover(c,78);c.restore();
+        disk(c,78,stroke(0x87ffffff,1.4f));
+        disk(c,78,shade(shine));
+        disk(c,16,fill(0x60f0f6ff));
+        disk(c,11,fill(0xf51d1b3c));disk(c,11,stroke(0xc9f4faff,3));
+    }
     void draw(Canvas c,int width,int height,float angle,float position){
+        if(style.model==4){
+            float scale=Math.min(width/429f,height/409f);
+            if(scale<=0)return;
+            c.save();c.translate(width*.5f,height*.5f);
+            c.scale(scale,scale);liquid(c,angle);c.restore();return;
+        }
         float scale=Math.min(width/470f,height/415f);
         if(scale<=0)return;
         c.save();c.translate((width-470*scale)/2,(height-391*scale)/2);c.scale(scale,scale);

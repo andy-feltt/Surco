@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- La máscara del lanzador muestra los 72 dp centrales. -->
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="27" android:startY="18" android:endX="77" android:endY="90">
+                <item android:offset="0" android:color="#AAA5FF" />
+                <item android:offset="0.4" android:color="#5850CE" />
+                <item android:offset="1" android:color="#111039" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="76" android:centerY="23"
+                android:gradientRadius="46" android:startColor="#ACFF85DE" android:endColor="#00FF85DE" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="26" android:centerY="91"
+                android:gradientRadius="48" android:startColor="#E044DFFF" android:endColor="#0044DFFF" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="83" android:centerY="89"
+                android:gradientRadius="31" android:startColor="#BA9263FF" android:endColor="#009263FF" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0H108V35Q63,21 0,80Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:startX="25" android:startY="19" android:endX="48" android:endY="61"
+                android:startColor="#91FFFFFF" android:endColor="#00FFFFFF" />
+        </aapt:attr>
+    </path>
+</vector>

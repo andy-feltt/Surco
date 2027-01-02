@@ -142,6 +142,22 @@ pub(super) fn publish(src: &FsPath, dst: &FsPath) -> io::Result<()> {
     }
 }
 
+// Una onda incompleta o de otro formato no debe impedir compartir la pista.
+fn read_wave<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Vec<u8>, D::Error> {
+    let data = serde_json::Value::deserialize(input)?;
+    let Some(samples) = data.as_array().filter(|values| values.len() == 34) else {
+        return Ok(Vec::new());
+    };
+    let mut heights = Vec::with_capacity(samples.len());
+    for sample in samples {
+        let Some(level @ 10..=100) = sample.as_u64() else {
+            return Ok(Vec::new());
+        };
+        heights.push(level as u8);
+    }
+    Ok(heights)
+}
+
 #[derive(Clone, Default, Serialize, Deserialize)]
 struct Entry {
     favorite: bool,
@@ -152,11 +168,19 @@ struct Entry {
     artist: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     genre: String,
+    #[serde(
+        default,
+        deserialize_with = "read_wave",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    wave: Vec<u8>,
 }
 
 #[derive(Default, Serialize, Deserialize)]
 pub(super) struct Catalog {
     tracks: BTreeMap<String, Entry>,
+    #[serde(default, skip_serializing)]
+    waves: bool,
 }
 
 #[derive(Serialize)]
@@ -164,6 +188,25 @@ struct Reply {
     tracks: BTreeMap<String, Entry>,
     upload: Vec<String>,
     lyrics: BTreeMap<String, lyrics::Stamp>,
+}
+
+// Tanto el catálogo en disco como la respuesta admiten 8 MiB. Si no caben
+// las ondas se conservan las canciones, las favoritas y los datos de letras.
+fn catalog_json<T: Serialize>(
+    data: &mut T,
+    tracks: impl FnOnce(&mut T) -> &mut BTreeMap<String, Entry>,
+) -> io::Result<Vec<u8>> {
+    let mut bytes = serde_json::to_vec(data)?;
+    if bytes.len() > MAX_JSON {
+        for track in tracks(data).values_mut() {
+            track.wave.clear();
+        }
+        bytes = serde_json::to_vec(data)?;
+        if bytes.len() > MAX_JSON {
+            return Err(io::ErrorKind::FileTooLarge.into());
+        }
+    }
+    Ok(bytes)
 }
 
 impl Catalog {
@@ -183,6 +226,10 @@ impl Catalog {
             update.version = 1;
         }
         let saved = self.tracks.entry(id).or_default();
+        // La onda pertenece al audio y no depende de la versión de favorita.
+        if !update.wave.is_empty() {
+            saved.wave = update.wave;
+        }
         let wins = (update.version, update.favorite) > (saved.version, saved.favorite);
         if wins {
             saved.version = update.version;
@@ -257,10 +304,7 @@ fn exchange(cache: &FsPath, changes: Catalog) -> io::Result<Reply> {
         }
         catalog.apply(id, entry);
     }
-    let bytes = serde_json::to_vec(&catalog)?;
-    if bytes.len() > MAX_JSON {
-        return Err(io::ErrorKind::FileTooLarge.into());
-    }
+    let bytes = catalog_json(&mut catalog, |c| &mut c.tracks)?;
     if bytes != previous {
         let (temp, mut file) = Temp::new(root)?;
         file.write_all(&bytes)?;
@@ -269,6 +313,11 @@ fn exchange(cache: &FsPath, changes: Catalog) -> io::Result<Reply> {
         fs::rename(&temp.0, path)?;
     }
     catalog.tracks.retain(|id, _| available.contains(id));
+    if !changes.waves {
+        for entry in catalog.tracks.values_mut() {
+            entry.wave.clear();
+        }
+    }
     let mut stamps = lyrics::manifest(root)?;
     for ids in sizes.values_mut().filter(|ids| ids.len() > 1) {
         ids.retain(|id| catalog.tracks.contains_key(id));
@@ -304,8 +353,13 @@ pub(super) async fn merge(
     {
         return error(StatusCode::BAD_REQUEST, INVALID_ID);
     }
-    match spawn_blocking(move || exchange(&server.cache, changes)).await {
-        Ok(Ok(reply)) => Json(reply).into_response(),
+    match spawn_blocking(move || {
+        let mut reply = exchange(&server.cache, changes)?;
+        catalog_json(&mut reply, |r| &mut r.tracks)
+    })
+    .await
+    {
+        Ok(Ok(bytes)) => ([(header::CONTENT_TYPE, "application/json")], bytes).into_response(),
         Ok(Err(e)) if e.kind() == io::ErrorKind::FileTooLarge => {
             error(StatusCode::PAYLOAD_TOO_LARGE, "El catálogo supera 8 MiB.")
         }
@@ -556,8 +610,8 @@ mod tests {
                     version,
                     favorite,
                     name: "á".repeat(400),
-                    genre: String::new(),
                     artist: " Mar\nAbierto ".into(),
+                    ..Entry::default()
                 },
             );
         }
@@ -584,6 +638,47 @@ mod tests {
             },
         );
         assert_eq!(c.tracks["demo2"].version, 1);
+    }
+
+    #[test]
+    fn malformed_wave_does_not_reject_metadata() {
+        for invalid in [
+            json!(null),
+            json!({"source":"unknown"}),
+            json!(vec![10; 33]),
+            json!(vec![10; 35]),
+            json!(vec![9; 34]),
+            json!(vec![101; 34]),
+            json!(vec![35.5; 34]),
+            json!(vec!["35"; 34]),
+        ] {
+            let track: Entry = serde_json::from_value(json!({
+                "favorite": true, "version": 3, "wave": invalid
+            }))
+            .unwrap();
+            assert!(track.wave.is_empty());
+            assert!(track.favorite);
+        }
+    }
+
+    #[test]
+    fn oversized_catalog_omits_only_optional_waves() {
+        let mut catalog = Catalog::default();
+        catalog.tracks.insert(
+            "demo1".into(),
+            Entry {
+                name: "x".repeat(MAX_JSON - 100),
+                wave: vec![100; 34],
+                favorite: true,
+                ..Entry::default()
+            },
+        );
+        let bytes = catalog_json(&mut catalog, |c| &mut c.tracks).unwrap();
+        assert!(bytes.len() <= MAX_JSON);
+        let track = &catalog.tracks["demo1"];
+        assert!(track.wave.is_empty());
+        assert!(track.favorite);
+        assert_eq!(track.name.len(), MAX_JSON - 100);
     }
 
     #[test]

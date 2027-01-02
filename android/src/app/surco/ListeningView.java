@@ -4,6 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -28,9 +29,9 @@ final class ListeningView extends ScrollView {
         ui = host.ui;
         setVerticalScrollBarEnabled(false);
         column = ui.column();
-        column.setPadding(host.side(), dp(14), host.side(), dp(32));
+        column.setPadding(host.side(), dp(10), host.side(), dp(24));
         addView(column, -1, -2);
-        column.addView(ui.title("Estadísticas", 38));
+        column.addView(ui.title("Estadísticas", 30));
         column.addView(muted("Leyendo tu historial…"));
     }
 
@@ -48,18 +49,27 @@ final class ListeningView extends ScrollView {
     }
 
     private TextView muted(String label) {
-        TextView text = ui.label(label, 11);
+        TextView text = ui.label(label, 12);
         text.setTextColor(ui.muted);
         return text;
     }
 
     private LinearLayout panel(String heading) {
         LinearLayout block = ui.column();
-        block.setBackground(ui.shape(ui.panel, 15, ui.line, 1));
-        block.setPadding(dp(14), dp(12), dp(14), dp(14));
-        if (!heading.isEmpty()) block.addView(ui.title(heading, 27));
-        add(column, block, 14);
+        block.setBackground(ui.glass(34));
+        block.setPadding(dp(17), dp(16), dp(17), dp(16));
+        TextView caption = ui.title(heading.toUpperCase(new Locale("es")), 12);
+        caption.setLetterSpacing(.1f);
+        block.addView(caption);
+        add(column, block, 12);
         return block;
+    }
+
+    private void rule(LinearLayout parent) {
+        View view = new View(host);
+        view.setBackgroundColor(ui.line);
+        view.setMinimumHeight(Math.max(1, ui.dp(.7f)));
+        add(parent, view, 8);
     }
 
     private String duration(long ms) {
@@ -85,15 +95,13 @@ final class ListeningView extends ScrollView {
 
     void show(JSONObject report) {
         column.removeAllViews();
-        accent = host.appearance.accent();
-        if (accent == ui.ink) accent = ui.dark ? 0xff98d9cb : 0xff156359;
+        accent = ui.ink;
         LinearLayout header = ui.row();
-        TextView title = ui.title("Estadísticas", 42);
+        TextView title = ui.title("Estadísticas", 30);
         title.setSingleLine(true);
-        title.setAutoSizeTextTypeUniformWithConfiguration(24, 42, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-        flex(header, title);
-        header.addView(ui.icon("retry", "Actualizar estadísticas", this::refresh));
-        header.addView(ui.icon("close", "Volver a ajustes", () -> host.go("settings")));
+        title.setHorizontallyScrolling(false);
+        title.setAutoSizeTextTypeUniformWithConfiguration(17, 30, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        header.addView(title, new LinearLayout.LayoutParams(0, dp(44), 1));
         add(column, header, 0);
 
         JSONArray devices = report.optJSONArray("devices");
@@ -111,33 +119,40 @@ final class ListeningView extends ScrollView {
         if (!device.isEmpty() && selected == 0) { select(""); return; }
         if (count > 1) {
             int now = selected;
-            add(column, ui.button(labels[now] + "  ▾", false, () ->
-                    ui.dialog().setTitle("Ver estadísticas de")
-                            .setSingleChoiceItems(labels, now, (d, i) -> { d.dismiss(); select(ids[i]); })
-                            .setNegativeButton("Cancelar", null).show()), 10);
+            TextView chooser = ui.title(now == 0 ? "Todos" : "Equipo " + now, 12);
+            chooser.setContentDescription("Ver estadísticas de " + labels[now]);
+            chooser.setPadding(dp(13), 0, dp(13), 0);
+            chooser.setGravity(Gravity.CENTER);
+            chooser.setBackground(ui.glass(30));
+            chooser.setOnClickListener(v -> ui.dialog().setTitle("Ver estadísticas de")
+                    .setSingleChoiceItems(labels, now, (d, i) -> { d.dismiss(); select(ids[i]); })
+                    .setNegativeButton("Cancelar", null).show());
+            header.addView(chooser, -2, dp(40));
         }
+        header.addView(ui.icon("retry", "Actualizar estadísticas", this::refresh));
 
         long ms = report.optLong("totalMs");
-        LinearLayout total = panel("");
-        TextView listens = muted("TIEMPO DE ESCUCHA");
-        listens.setLetterSpacing(.12f);
-        total.addView(listens);
-        TextView value = ui.title(duration(ms), 49);
-        value.setTextColor(accent);
-        total.addView(value);
-        if (ms >= 3600000) add(total, muted(ms / 60000 + " minutos en total"), 0);
+        LinearLayout total = panel("Tiempo de escucha");
+        TextView value = ui.title(duration(ms), 34);
+        value.setSingleLine(true);
+        value.setHorizontallyScrolling(false);
+        value.setAutoSizeTextTypeUniformWithConfiguration(16, 34, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        total.addView(value, -1, dp(46));
+        String scope = selected == 0 ? "En todos tus dispositivos" : labels[selected];
+        add(total, muted(scope + (ms >= 3600000 ? " · " + ms / 60000 + " min" : "")), 0);
+        if (ms > 0) habit(total, report.optJSONArray("hours"));
+        rule(total);
         LinearLayout summary = ui.row();
         flex(summary, counter(report.optLong("plays"), "Reproducciones"));
         flex(summary, counter(report.optLong("skips"), "Saltos"));
         add(total, summary, 10);
         if (ms == 0) {
-            add(column, muted("Escucha una canción para empezar. Los recuentos se guardan desde esta versión."), 16);
+            add(column, muted("Escucha una canción para empezar. Aquí verás tus horarios y tus canciones más reproducidas."), 16);
             add(column, ui.button("Ir a la biblioteca", true, () -> host.go("library")), 14);
         } else {
-            habit(report.optJSONArray("hours"));
-            ranks("Artistas favoritos", report.optJSONArray("artists"), "ms", "Aún no hay artistas identificados.");
             ranks("Más reproducidas", report.optJSONArray("tracks"), "plays",
                     "Se cuenta una reproducción al escuchar 30 segundos o la mitad de una pista más corta.");
+            ranks("Artistas favoritos", report.optJSONArray("artists"), "ms", "Aún no hay artistas identificados.");
             ranks("Géneros predominantes", report.optJSONArray("genres"), "ms",
                     "Las canciones escuchadas aún no tienen una etiqueta de género.");
             ranks("Las que más saltas", report.optJSONArray("skipped"), "skips",
@@ -148,12 +163,12 @@ final class ListeningView extends ScrollView {
         for (int i = 0; i < count; i++) {
             JSONObject row = devices.optJSONObject(i);
             String id = row.optString("id");
+            rule(teams);
             LinearLayout block = ui.column();
             block.setPadding(0, dp(6), 0, dp(6));
             LinearLayout line = ui.row();
-            TextView label = ui.label(name(row), 12);
+            TextView label = ui.label((device.equals(id) ? "✓  " : "") + name(row), 13);
             label.setTypeface(ui.bold);
-            if (device.equals(id)) label.setTextColor(accent);
             flex(line, label);
             line.addView(ui.label(duration(row.optLong("ms")), 12));
             add(block, line, 0);
@@ -169,7 +184,7 @@ final class ListeningView extends ScrollView {
 
     private LinearLayout counter(long n, String caption) {
         LinearLayout box = ui.column();
-        box.addView(ui.title(Long.toString(n), 31));
+        box.addView(ui.title(Long.toString(n), 22));
         box.addView(muted(caption));
         return box;
     }
@@ -184,11 +199,24 @@ final class ListeningView extends ScrollView {
             String name = row.optString("name", row.optString("title", ""));
             String info = row.optString("artist");
             LinearLayout line = ui.row();
-            TextView index = ui.title(String.format(Locale.ROOT, "%02d", i+1), 21);
-            index.setTextColor(accent);
-            line.addView(index, dp(30), -2);
+            boolean song = row.has("id");
+            if (song) {
+                rule(block);
+                ImageView cover = new ImageView(host);
+                JSONObject track = host.find(row.optString("id"));
+                ui.art(cover, track);
+                line.addView(cover, dp(36), dp(36));
+                if (track != null) {
+                    line.setMinimumHeight(dp(44));
+                    line.setOnClickListener(v -> host.details(track.optString("id")));
+                }
+            } else {
+                TextView index = ui.title(String.format(Locale.ROOT, "%02d", i+1), 15);
+                line.addView(index, dp(28), -2);
+            }
             LinearLayout text = ui.column();
-            TextView label = ui.label(name, 12);
+            if (song) text.setPadding(dp(10), 0, 0, 0);
+            TextView label = ui.label(name, 14);
             label.setTypeface(ui.bold);
             ui.single(label);
             text.addView(label);
@@ -198,10 +226,11 @@ final class ListeningView extends ScrollView {
                 text.addView(sub);
             }
             flex(line, text);
-            TextView result = ui.label("ms".equals(field) ? duration(amount) : Long.toString(amount), 12);
+            TextView result = ui.title("ms".equals(field) ? duration(amount) :
+                    amount + (amount == 1 ? " vez" : " veces"), 12);
             result.setPadding(dp(6), 0, 0, 0);
             line.addView(result);
-            add(block, line, 12);
+            add(block, line, song ? 7 : 12);
             if ("ms".equals(field)) {
                 LinearLayout bar = ui.row();
                 bar.setWeightSum(1);
@@ -214,23 +243,22 @@ final class ListeningView extends ScrollView {
         }
     }
 
-    private void habit(JSONArray hours) {
+    private void habit(LinearLayout block, JSONArray hours) {
         if (hours == null || hours.length() != 24) return;
         int peak = 0;
         for (int i = 1; i < 24; i++) if (hours.optLong(i) > hours.optLong(peak)) peak = i;
         int most = peak;
         long high = Math.max(1, hours.optLong(peak));
-        LinearLayout block = panel("Tu horario habitual");
-        add(block, muted(clock(peak) + " – " + clock(peak + 1) + "  ·  " + duration(high)), 4);
         View chart = new View(host) {
             final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas canvas) {
                 float w = getWidth() / 24f, h = getHeight();
                 for (int i = 0; i < 24; i++) {
                     long n = hours.optLong(i);
-                    paint.setColor(n == 0 ? ui.line : i == most ? accent : ui.muted);
+                    paint.setColor(n == 0 ? ui.line : accent);
+                    if (n > 0 && i != most) paint.setAlpha(105);
                     canvas.drawRoundRect(i*w + dp(1), h - Math.max(dp(n == 0 ? 3 : 6), h*n/high),
-                            (i+1)*w - dp(1), h, dp(3), dp(3), paint);
+                            (i+1)*w - dp(1), h, dp(7), dp(7), paint);
                 }
             }
         };
@@ -246,6 +274,7 @@ final class ListeningView extends ScrollView {
         LinearLayout legend = ui.row();
         for (String hour : new String[]{"00", "06", "12", "18"}) flex(legend, muted(hour));
         add(block, legend, 4);
+        add(block, muted("Hora habitual · " + clock(peak) + " – " + clock(peak + 1) + " · " + duration(high)), 6);
     }
 
     private void evolution(JSONArray months) {
@@ -258,6 +287,7 @@ final class ListeningView extends ScrollView {
             try { month = YearMonth.parse(month).format(pattern); } catch (RuntimeException ignored) {}
             String artist = row.optString("artist"), genre = row.optString("genre");
             LinearLayout line = ui.row();
+            rule(block);
             TextView when = ui.label(month, 13);
             when.setTypeface(ui.bold);
             when.setTextColor(accent);

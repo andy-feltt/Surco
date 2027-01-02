@@ -49,13 +49,29 @@ impl Library {
                 shared_audio_id(&t.id) || matches!(t.id.as_str(), "demo1" | "demo2" | "demo3")
             })
             .map(|t| {
-                (
-                    t.id.clone(),
-                    json!({"name":t.title,"artist":t.artist,"genre":t.genre,"favorite":t.favorite,"version":t.version()}),
-                )
+                let mut entry = json!({
+                    "name": t.title, "artist": t.artist, "genre": t.genre,
+                    "favorite": t.favorite, "version": t.version()
+                });
+                // La TV puede pintar la onda antes de comenzar a transmitir el audio.
+                if t.wave.len() == 34 {
+                    entry["wave"] = json!(t.wave);
+                }
+                (t.id.clone(), entry)
             })
             .collect();
-        json!({"tracks":tracks})
+        // Las ondas son opcionales. No deben impedir una sincronización que
+        // antes cabía en el límite de 8 MiB del catálogo.
+        let mut snapshot =
+            Value::Object(Map::from_iter([("tracks".into(), Value::Object(tracks))]));
+        if serde_json::to_vec(&snapshot).is_ok_and(|data| data.len() > 8 * 1024 * 1024) {
+            for entry in snapshot["tracks"].as_object_mut().unwrap().values_mut() {
+                if let Some(fields) = entry.as_object_mut() {
+                    fields.remove("wave");
+                }
+            }
+        }
+        snapshot
     }
     pub(super) fn missing(&self, remote: &Value) -> Value {
         let local: HashSet<&str> = self.db.tracks.iter().map(|t| t.id.as_str()).collect();

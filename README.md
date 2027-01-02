@@ -1,54 +1,60 @@
 <div align="center">
 
+<img src="web/surco.png" width="100" alt="Icono de Surco">
+
 # Surco
 
 **Tu música en Windows, Android y LG webOS**
 
-Reproduce tu biblioteca Opus, sigue las letras y descubre qué escuchas más. Vincula tus equipos en la red de casa y lleva tus canciones contigo sin conexión.
+Escucha tu biblioteca Opus con un reproductor hecho en Rust. Sincroniza canciones, favoritas, letras y estadísticas en tu red doméstica. Lleva tu música sin conexión en Windows y Android o reprodúcela desde la PC en una TV LG.
 
-[**Descargar Surco 1.8.1**](https://github.com/andy-feltt/Surco/releases/tag/v1.8.1) · [Novedades](#novedades-de-181) · [Vincular equipos](Vincular.md) · [Compilar](docs/Compilar.md)
+[**Descargar la versión estable 1.8.1**](#descargas) · [Novedades de 1.9.0](#liquid-glass-en-190) · [Vincular equipos](Vincular.md) · [Compilar](docs/Compilar.md)
 
-<img src="Capturas-PC/Windows-1.8.1-Orbita.png" alt="Surco en Windows con el violeta de la portada de Órbita" width="43%">
-<img src="Capturas-TV/TV-1.8.1-Marea.png" alt="Surco en LG webOS con el tono coral de Marea baja y la portada en el vinilo" width="54%">
+<img src="Capturas-PC/Windows-1.9-Sonando.png" alt="Surco en Windows con el disco transparente y el fondo de Órbita" width="72%">
+<img src="Capturas/Android-1.9-Biblioteca.png" alt="Biblioteca de Surco en Android con el minirreproductor de Órbita" width="25%">
 
 </div>
+
+## Liquid Glass en 1.9.0
+
+La rama `main` contiene **Surco 1.9.0 en desarrollo**. Las capturas superiores muestran esta versión. Puedes [compilarla desde el código](docs/Compilar.md) o [instalar la última versión publicada](#descargas).
+
+El icono de ondas identifica a Surco en el escritorio de Windows, el teléfono y el menú de LG. En Android se adapta a la forma y a los colores del lanzador cuando activas los iconos temáticos.
+
+- **Sonando.** El disco transparente lleva la portada en el centro. Los colores del álbum tiñen el fondo y los controles. Pulsa **A continuación** para cambiar de pista o usa los botones laterales para ver la letra y la cola.
+- **Onda de sonido.** Las 34 barras representan la intensidad de cada pista. La parte iluminada indica cuánto has escuchado. Toca o arrastra para saltar a otro momento, también desde la ventana flotante de Windows.
+- **En la TV.** El servidor 1.9.0 envía la onda junto a la biblioteca. Selecciónala con el mando, pulsa **OK** y usa las flechas para avanzar o retroceder diez segundos.
+
+[Ver la biblioteca en Windows](Capturas-PC/Windows-1.9-Biblioteca.png) · [Ver la biblioteca en Android](Capturas/Android-1.9-Biblioteca.png) · [Ver el reproductor en LG](Capturas-TV/TV-1.9-Sonando.png)
+
+Las instalaciones nuevas usan Liquid Glass. Si ya usabas Surco, la actualización conserva tu elección. Para probar el diseño, selecciona **Liquid Glass** en **Ajustes → Personalizar reproductor** o en **Estilo** en LG.
 
 ## Descargas
 
 | Equipo | Descarga de la versión 1.8.1 | Guía |
 | --- | --- | --- |
-| **Windows, Android y LG** | [Paquete completo](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco-1.8.1-Windows-Android-LG.zip) | [Vincular los tres equipos](Vincular.md) |
-| Windows y Android | [PC, servidor y APK](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco-1.8.1-Windows-Android.zip) | [Sincronizar por QR](Vincular.md#vincular-android-por-qr) |
-| Windows x64 | [Aplicación portátil y servidor](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco-PC.zip) | [Usar Surco en Windows](pc/LEEME.md) |
-| Android 8.0 o posterior | [APK firmado](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco.apk) | [Instalar en el teléfono](LEEME.md) |
-| LG webOS TV 6 o posterior | [IPK con instalador para Windows](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco-LG-webOS.zip) · [Solo IPK](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/app.surco.tv_1.8.1_all.ipk) | [Instalar con Developer Mode](tv/Instalar.md) |
+| **Windows, Android y LG** | [Paquete completo](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco-1.8.1-Windows-Android-LG.zip) | [Vincular los tres equipos](https://github.com/andy-feltt/Surco/blob/v1.8.1/Vincular.md) |
+| Windows y Android | [PC, servidor y APK](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco-1.8.1-Windows-Android.zip) | [Sincronizar por QR](https://github.com/andy-feltt/Surco/blob/v1.8.1/Vincular.md#vincular-android-por-qr) |
+| Windows x64 | [Aplicación portátil y servidor](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco-PC.zip) | [Usar Surco en Windows](https://github.com/andy-feltt/Surco/blob/v1.8.1/pc/LEEME.md) |
+| Android 8.0 o posterior | [APK firmado](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco.apk) | [Instalar en el teléfono](https://github.com/andy-feltt/Surco/blob/v1.8.1/LEEME.md) |
+| LG webOS TV 6 o posterior | [IPK con instalador para Windows](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/Surco-LG-webOS.zip) · [Solo IPK](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/app.surco.tv_1.8.1_all.ipk) | [Instalar con Developer Mode](https://github.com/andy-feltt/Surco/blob/v1.8.1/tv/Instalar.md) |
 
 [Sumas SHA-256 de las descargas](https://github.com/andy-feltt/Surco/releases/download/v1.8.1/SHA256SUMS.txt) · [Historial de versiones](CHANGELOG.md)
 
 > **Si ya usas Surco**, cierra la aplicación de Windows y el servidor anterior. Extrae el ZIP en una carpeta nueva y conserva todo el contenido de `SurcoPC`. Instala el APK sobre la versión anterior para mantener la biblioteca del teléfono. Si tienes una LG, actualiza también el IPK.
 
-## Novedades de 1.8.1
-
-La opción **Colores de la portada** da más peso a los tonos vivos de la ilustración, incluso cuando gran parte de la imagen es oscura. Prueba las canciones de muestra **Órbita** y **Marea baja** para ver cómo el fondo y los controles pasan del violeta al coral.
-
-- **Windows y Android** · Activa **Ajustes → Personalizar reproductor → Colores de la portada**. El nombre del artista y los controles ajustan su contraste al tema [claro](Capturas-PC/Windows-1.8.1-Marea-Claro.png) u oscuro.
-- **LG webOS** · Abre **Estilo → Colores de la portada**. La fila de la canción que suena toma el color de la carátula, igual que en Windows. El aro de enfoque sigue indicando qué botón has seleccionado con el mando.
-- **Modo OLED** · El fondo permanece negro y los controles conservan el color de la canción.
-
-Cada equipo guarda su propia configuración. Esta actualización visual sigue usando el servidor **1.8.0** incluido en el paquete de Windows.
-
 ## Estadísticas y sincronización
 
 ### Tu música en cifras
 
-Abre el icono de barras en Windows, **Ajustes → Estadísticas de escucha** en Android o **Estadísticas** en LG. Elige un equipo para ver sus cifras o consulta el total de la biblioteca vinculada.
+Abre **Estadísticas** en la barra superior de Windows o LG, o en la navegación inferior de Android. Elige un equipo para ver sus cifras o consulta el total de la biblioteca vinculada.
 
 - **Tiempo y horarios.** Consulta minutos, horas y las franjas del día en las que más escuchas música.
 - **Artistas, canciones y géneros.** Descubre tus artistas favoritos por tiempo de escucha, las pistas más reproducidas, las que más saltas y los géneros predominantes según las etiquetas disponibles.
 - **Evolución mensual.** Compara los artistas y géneros que lideran cada mes. Surco conserva hasta 24 meses con actividad.
 - **Por dispositivo.** Escucha sin conexión y reúne los datos cuando vuelvas a vincularte. Los reintentos de sincronización no duplican los recuentos.
 
-<img src="Capturas-PC/Windows-1.8-Estadisticas.png" alt="Panel de estadísticas de Windows con cifras de ejemplo y filtro de dispositivo" width="900">
+<img src="Capturas-PC/Windows-1.9-Estadisticas.png" alt="Panel de estadísticas de Windows con cifras de ejemplo y filtro de dispositivo" width="900">
 
 El historial se registra desde la versión 1.8.0. Las capturas muestran datos de ejemplo. Surco cuenta una reproducción al escuchar 30 segundos o la mitad de una pista corta. Cambiar manualmente de canción antes del 90 % cuenta como salto si ya escuchaste parte de ella. [Ver el panel en LG](Capturas-TV/TV-1.8-Estadisticas.png) · [Cómo se calcula el historial](Vincular.md#cómo-leer-las-estadísticas)
 
@@ -75,13 +81,16 @@ Para la interfaz de Windows necesitas WebView2. La sincronización y las descarg
 
 ## Reproductor, gestos y personalización
 
-<img align="right" width="340" src="Capturas-PC/Windows-1.7-Flotante.png" alt="Minirreproductor flotante en Windows">
+<img align="right" width="340" src="Capturas-PC/Windows-1.9-Flotante.png" alt="Minirreproductor flotante en Windows">
 
 - **Gestos.** Desliza a la izquierda para avanzar o a la derecha para volver. Mantén pulsado el reproductor para abrir las opciones.
 - **Cola editable.** Arrastra el asa de una canción para moverla. Desliza la fila para quitarla conservando el archivo en tu biblioteca. Cambia de pista antes de quitar la que está sonando.
 - **Ventana flotante en Windows.** Pulsa **Ctrl + Mayús + M** para mantener el minirreproductor sobre otras ventanas. Arrástralo por la portada o el título. Pulsa **Esc** para volver.
 
-En **Ajustes → Personalizar reproductor** o en **Estilo** en LG, elige tocadiscos, casete, CD o portada. Elige un vinilo negro, transparente, rojo, blanco, multicolor o ilustrado y combínalo con una base clásica, moderna, de madera, metálica o minimalista. Puedes mostrar la carátula en el centro del disco y adaptar los colores de la interfaz a cada portada. Para un fondo negro puro, activa **OLED**. Cada dispositivo recuerda su estilo.
+En **Ajustes → Personalizar reproductor** o en **Estilo** en LG, elige Liquid Glass, tocadiscos, casete, CD o portada. Elige un vinilo negro, transparente, rojo, blanco, multicolor o ilustrado y combínalo con una base clásica, moderna, de madera, metálica o minimalista. Puedes mostrar la carátula en el centro del disco y adaptar los colores de la interfaz a cada portada. Para un fondo negro puro, activa **OLED**. Cada dispositivo recuerda su estilo.
+
+<details>
+<summary>Otros estilos de reproductor y cola en la versión 1.7</summary>
 
 <table>
 <tr>
@@ -93,15 +102,14 @@ En **Ajustes → Personalizar reproductor** o en **Estilo** en LG, elige tocadis
 
 [Ver el tocadiscos en Windows](Capturas-PC/Windows-1.7-Vinilo.png) · [Editar la cola](Capturas-PC/Windows-1.7-Cola.png) · [Elegir el estilo en LG](Capturas-TV/TV-1.7-Madera.png)
 
+</details>
+
 ## Escucha y letras
 
-<table>
-<tr>
-<td width="25%"><img src="Capturas/Android-1.5-Reproductor.png" alt="Tocadiscos en Android"></td>
-<td width="25%"><img src="Capturas/Android-1.6-Letra.png" alt="Letra sincronizada en Android"></td>
-<td width="50%"><img src="Capturas-PC/Windows-1.6-Letra.png" alt="Letra y biblioteca en Windows"></td>
-</tr>
-</table>
+<p align="center">
+<img src="Capturas-PC/Windows-1.9-Letra.png" alt="Letra de Marea baja en Windows" width="72%">
+<img src="Capturas/Android-1.9-Letra.png" alt="Letra de Marea baja en Android" width="25%">
+</p>
 
 - **Letra sincronizada.** Toca un verso para saltar a ese momento. Los tres puntos en Android o los deslizadores en Windows y LG permiten cambiar la letra y ajustar los tiempos en pasos de medio segundo. Los equipos vinculados comparten cada ajuste.
 - **Reproducción continua.** Windows y Android incluyen fundido cruzado de 0 a 12 segundos, reproducción en segundo plano y temas claro y oscuro.

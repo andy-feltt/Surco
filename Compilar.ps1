@@ -147,6 +147,7 @@ try {
     )
     $contents = @(Invoke-SurcoTool "$jdk\bin\jar.exe" @('--list', '--file', "$build\signed.apk"))
     $required = @('classes.dex', 'resources.arsc', 'AndroidManifest.xml', 'assets/ui/base.png','assets/ui/platter.png',
+                  'assets/fonts/dm-sans.ttf', 'assets/fonts/DM-Sans-OFL.txt',
                   'assets/demo/demo1.opus', 'assets/demo/demo2.opus', 'assets/demo/demo3.opus')
     foreach ($abi in $abis.Keys) { $required += "lib/$abi/libsurco.so" }
     foreach ($file in ($required + $webFiles)) {

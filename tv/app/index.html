@@ -4,18 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Surco</title>
-<link rel="stylesheet" href="tv.css">
 <link rel="stylesheet" href="personalizar.css">
+<link rel="stylesheet" href="liquid.css">
+<link rel="stylesheet" href="tv.css">
 </head>
 <body>
-<div id="screen">
+<div id="screen" data-view="player">
 <header>
-  <span class="brand"><i data-icon="disc"></i>SURCO</span>
+  <span class="brand"><i data-icon="surco"></i>surco</span>
   <div id="normalNav">
-    <button id="libraryTab" aria-pressed="true"><i data-icon="library"></i>Biblioteca</button>
-    <button id="queueTab" aria-pressed="false" aria-controls="queueView"><i data-icon="queue"></i>Cola</button>
-    <button id="styleTab" aria-pressed="false" aria-controls="styleView"><i data-icon="disc"></i>Estilo</button>
-    <button id="statsTab" aria-pressed="false" aria-controls="statsView"><i data-icon="levels"></i>Estadísticas</button>
+    <nav aria-label="Vistas de Surco">
+      <button id="playerTab" aria-pressed="true" aria-controls="player"><i data-icon="disc"></i>Sonando</button>
+      <button id="libraryTab" aria-pressed="false" aria-controls="library"><i data-icon="library"></i>Biblioteca</button>
+      <button id="queueTab" aria-pressed="false" aria-controls="queueView"><i data-icon="queue"></i>Cola</button>
+      <button id="styleTab" aria-pressed="false" aria-controls="styleView"><i data-icon="settings"></i>Estilo</button>
+      <button id="statsTab" aria-pressed="false" aria-controls="statsView"><i data-icon="levels"></i>Estadísticas</button>
+    </nav>
     <button id="connectView"><span id="light"></span><span id="linkLabel">Vincular PC</span></button>
   </div>
   <div id="readingNav" hidden>
@@ -27,19 +31,22 @@
         <circle cx="9" cy="6" r="2.5"/><circle cx="15" cy="12" r="2.5"/><circle cx="9" cy="18" r="2.5"/>
       </svg>
     </button>
-    <button id="closeLyrics" aria-label="Volver al vinilo" data-icon="close"></button>
+    <button id="closeLyrics" aria-label="Cerrar letra" data-icon="close"></button>
   </div>
 </header>
 <main id="home">
   <section id="player">
     <div id="deck" aria-label="Reproductor. Desliza para cambiar de canción o mantén pulsado para elegir el estilo."><!-- VINYL --></div>
+    <div class="eyebrow"><i data-icon="levels"></i>Sonando ahora</div>
+    <img id="featureCover" alt="">
     <div class="meta">
       <div class="song"><h1 id="title"></h1><button id="favorite" aria-label="Favorita" aria-pressed="false" data-icon="heart"></button></div>
       <div class="song"><span id="artist"></span><span id="ordinal"></span></div>
     </div>
+    <button id="toPlayer"><i data-icon="disc"></i>Ver reproductor</button>
   </section>
-  <section id="library">
-    <div class="row"><h2>Canciones</h2><span id="total"></span></div>
+  <section id="library" hidden>
+    <div class="row"><h2>Biblioteca</h2><span id="total"></span></div>
     <div id="filters">
       <button id="all" aria-pressed="true">Todas</button><button id="favorites" aria-pressed="false">Favoritas</button>
       <button id="sort" aria-label="Cambiar orden"><i data-icon="sort"></i><span id="order">Título</span></button>
@@ -131,23 +138,27 @@
   </div>
 </section>
 <footer>
-  <div class="now"><img id="cover" alt=""><div><b id="nowTitle"></b><span id="nowArtist"></span></div></div>
+  <button class="now" id="nowPanel" aria-label="Ver reproductor"><img id="cover" alt=""><span><b id="nowTitle"></b><span id="nowArtist"></span></span></button>
   <div id="buttons">
-    <button id="repeat" data-icon="repeat" aria-label="Repetir"></button>
+    <button id="shuffle" data-icon="shuffle" aria-label="Aleatorio"></button>
     <button id="prev" data-icon="prev" aria-label="Anterior"></button>
     <button id="play" data-icon="play" aria-label="Reproducir"></button>
     <button id="next" data-icon="next" aria-label="Siguiente"></button>
-    <button id="shuffle" data-icon="shuffle" aria-label="Aleatorio"></button>
+    <button id="repeat" data-icon="repeat" aria-label="Repetir"></button>
   </div>
   <div id="position">
     <time id="elapsed">0:00</time>
-    <button id="seek" role="slider" aria-label="Posición de reproducción" aria-valuemin="0"><span id="wave"></span></button>
+    <button id="seek" role="slider" aria-label="Posición de reproducción" aria-valuemin="0"><span id="wave" aria-hidden="true"></span></button>
     <time id="duration">0:00</time>
     <button id="showLyrics" aria-label="Mostrar letra" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M7 17H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 4zM7 8h10M7 12h6"/>
       </svg>
     </button>
+  </div>
+  <div id="dock">
+    <button id="nextUp"><img id="nextImage" alt=""><i data-icon="shuffle" hidden></i><span><span id="nextLabel">A continuación</span><b id="nextTitle"></b></span></button>
+    <button id="openQueue" data-icon="queue" aria-label="Abrir cola"></button>
   </div>
 </footer>
 <div id="toast" role="status" hidden></div>

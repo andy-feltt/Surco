@@ -14,6 +14,8 @@ La conexión HTTP local transmite el código y los archivos sin cifrar. Úsala s
 
 Actualiza tanto el servidor como la aplicación de LG a la versión **1.7.0** o posterior para que el televisor reciba las carátulas integradas en tus pistas. Cierra el servidor anterior antes de abrir la versión nueva. Conecta la TV a la misma red privada e introduce en Surco para webOS la dirección de la PC y la clave de conexión. Mantén encendidos la PC y el servidor mientras escuchas tu biblioteca. Para que una canción aparezca en el televisor, primero deja que termine de sincronizarse desde Windows o Android.
 
+Para ver la onda de cada pista en LG, actualiza el servidor, la TV y la aplicación que comparte la canción a **1.9.0**. Al sincronizar, Windows o Android envían las alturas de las barras junto con la información de la pista. La TV recibe esos datos al consultar la biblioteca, sin descargar de nuevo la canción.
+
 El servidor usa FFmpeg con **libmp3lame** para preparar cada pista en memoria como MP3 estéreo a 192 kb/s. El archivo Opus original se conserva. Una vez preparada la pista, la TV abre una dirección HTTP temporal y solicita los fragmentos que necesita. Puede avanzar o retroceder sin volver a convertir la canción. Se admiten dos conversiones simultáneas, con un máximo de 90 segundos de procesamiento y 64 MiB por MP3 (unos 46 minutos de música).
 
 Si aparece la biblioteca pero falla el audio, verifica que esté abierto el servidor actualizado y que `ffmpeg -encoders` incluya `libmp3lame`. Si reiniciaste la PC, cambió la IP de la TV o dejaste mucho tiempo la reproducción en pausa, vuelve a seleccionar la canción para obtener un permiso nuevo.
@@ -106,6 +108,8 @@ Usa la cabecera `X-Surco-Key` con el código de la consola para las operaciones 
 | GET | `/sync/lyrics/{id}` | Letra completa en JSON o estado 404 si falta |
 
 Cada permiso de reproducción contiene 128 bits aleatorios y se limita a una pista y a la IP que lo solicitó. Caduca a las dos horas o al reiniciar el servidor. Se conservan las cuatro preparaciones más recientes. La dirección temporal permite solicitudes `HEAD`, `GET` y un solo intervalo `Range` por petición. El permiso inválido o vencido devuelve 401. Evita publicar estas direcciones o incluirlas en registros de diagnóstico.
+
+En `/sync`, cada pista admite el campo opcional `wave` con 34 enteros entre 10 y 100. Para recibir las ondas disponibles, envía `{"tracks":{},"waves":true}`. Se omiten si el catálogo o la respuesta superarían el límite de 8 MiB. Cambiar una favorita desde una versión anterior conserva la onda.
 
 La sincronización acepta hasta 8 MiB de JSON de catálogo y 512 MiB por archivo Ogg Opus mono o estéreo. Se usa como identificador el prefijo `yt`, `sp` o `pc` seguido de 22, 44 o 16 dígitos hexadecimales respectivamente, o un UUID de Android. Los identificadores `demo1` a `demo3` se aceptan en el catálogo y en las rutas de letras. El nombre admite 280 caracteres y sirve para mostrar información. La versión representa milisegundos desde el origen de Unix. En favoritas, cero indica una pista nunca marcada y uno una favorita heredada. El cliente sube por PUT los archivos pedidos en `upload`, actualiza el catálogo y descarga las pistas disponibles que aún no posee.
 

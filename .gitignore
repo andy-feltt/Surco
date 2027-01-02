@@ -53,12 +53,15 @@ Capturas/*.png
 !Capturas/Android-1.5-Descargas.png
 !Capturas/Android-1.6-Letra*.png
 !Capturas/Android-1.7-*.png
+!Capturas/Android-1.9-Biblioteca.png
+!Capturas/Android-1.9-Letra.png
 Capturas-PC/*.png
 !Capturas-PC/Windows-1.5-Inicio.png
 !Capturas-PC/Windows-1.6-Letra*.png
 !Capturas-PC/Windows-1.7-*.png
 !Capturas-PC/Windows-1.8-*.png
 !Capturas-PC/Windows-1.8.1-*.png
+!Capturas-PC/Windows-1.9-*.png
 !Capturas-TV/TV-Inicio.png
 !Capturas-TV/TV-Letra.png
 .DS_Store

@@ -30,14 +30,27 @@ function viewButton(button,graphic,label,key){
   button.setAttribute('aria-label',label);
   button.title=label+' ('+key+')';
 }
+// La barra y la vista Sonando comparten los mismos controles y el mismo foco.
+const transport=document.querySelector('#mini .transport');
+function layoutPlayer(){
+  const full=view==='solo'&&$('lyrics').hidden&&!floating;
+  document.body.classList.toggle('showcase',full);
+  const target=full?$('stage'):$('mini');
+  if(transport.parentElement!==target){
+    const active=transport.contains(document.activeElement)?document.activeElement:null;
+    target.insertBefore(transport,full?null:target.querySelector('.volume'));
+    active?.focus({preventScroll:true});
+  }
+}
 function layoutLyrics(){
+  layoutPlayer();
   const immersive=fullscreen&&view==='solo'&&!$('lyrics').hidden;
   if(document.body.classList.contains('reading')===immersive)return;
   document.body.classList.toggle('reading',immersive);
   // Al ocultar la cabecera, las acciones de ventana acompañan a la letra.
   const tools=document.querySelector('.windowTools');
   if(immersive)$('lyricClose').before(tools);
-  else document.querySelector('header nav').append(tools);
+  else document.querySelector('header .appTools').append(tools);
 }
 function showFullscreen(enabled){
   fullscreen=enabled;
@@ -53,9 +66,10 @@ function showFloating(enabled,top){
   if(enabled===floating)return;
   floating=enabled;
   document.body.classList.toggle('floating',enabled);
+  layoutPlayer();
   $('mini').hidden=!enabled&&view==='settings';
   const meta=document.querySelector('#mini .current');
-  meta.title=enabled?'Arrastra para mover la ventana':'Detalles de la canción actual';
+  meta.title=enabled?'Arrastra para mover la ventana':'Volver al reproductor';
   meta.setAttribute('aria-label',enabled?'Volver al reproductor':meta.title);
   if(enabled){
     pairing.close();
@@ -108,6 +122,7 @@ function go(dest) {
   if(view==='listening')listening.request();
   if(view==='library')library();
   if(view==='queueList')queueList();
+  if(view==='downloads')recentDownloads();
   if(view==='settings'||view==='downloads'){
     connection();
     if(Date.now()-lastCheck>12000)connect();
@@ -191,6 +206,38 @@ function changeTrack(direction){
     if(!touch)window.SurcoStyle?.open();
   });
 })();
+function updateNext(){
+  const pos=state.queue.indexOf(state.current);
+  const next=lookup.get(state.repeat===2?state.current:state.queue[pos+1]||
+    (state.repeat===1?state.queue[0]:null));
+  $('upNext').disabled=!current;
+  const cover=art(next||current);
+  if($('nextArt').getAttribute('src')!==cover)$('nextArt').src=cover;
+  $('nextCaption').textContent=!current?'Biblioteca':state.repeat===2?'En repetición':next?'A continuación':'Fin de la cola';
+  $('nextTitle').textContent=next?next.title:current?'Ver cola':'Sin canciones';
+  $('upNext').dataset.act=next?'queueSelect':'showQueue';
+  $('upNext').dataset.id=next?.id||'';
+  $('upNext').title=next?'Reproducir '+next.title:'Ver cola';
+}
+function recentDownloads(){
+  const latest=state.tracks.filter(t=>/^(yt|sp)/.test(t.id)).sort((a,b)=>b.added-a.added).slice(0,5);
+  $('recentDownloads').hidden=!latest.length;
+  $('downloadRows').innerHTML=latest.map((t,i)=>row(t.id,i,false)).join('');
+}
+const seekSliders=[$('seek'),$('floatSeek')];
+function drawWave(samples){
+  // Las alturas proceden del análisis Opus del núcleo y solo cambian con la pista.
+  const levels=samples?.length?samples:Array(34).fill(12);
+  for(const slider of seekSliders){
+    const bars=slider.previousElementSibling;
+    bars.replaceChildren(...levels.map(level=>{
+      const bar=document.createElement('span');
+      bar.style.height=Math.max(10,Math.min(100,Number(level)||0))+'%';
+      return bar;
+    }));
+    slider.disabled=!current?.duration;
+  }
+}
 function render(next){
   const old=current;
   if(next.action==='none'&&next.current===state.current&&state.playing)next.position=state.position;
@@ -200,18 +247,20 @@ function render(next){
   if(!changed&&art(old)!==art(current))$('miniArt').src=art(current);
   if(changed){
     seeking=false;
+    drawWave(current?.wave);
     $('miniArt').src=art(current);
     $('miniTitle').textContent=$('title').textContent=current?current.title:'Sin canciones';
     $('artist').textContent=current?current.artist:'Añade música';
+    $('title').classList.toggle('long',current && current.title.length>11);
+    $('album').textContent=current?(current.album||'Sonando ahora')+' · Opus':'Surco';
     $('miniArtist').textContent=current?current.artist:'Abre Descargas';
-    const wave=current?current.wave:Array(34).fill(12);
-    $('bars').innerHTML=wave.map(v=>'<span style="height:'+v+'%"></span>').join('');
     $('title').title=current?current.title:'';
     $('artist').title=current?current.artist:'';
     lyrics.trackChanged();
   }
   if(next.action==='seek')lyrics.resume();
   $('ordinal').textContent=(state.queue.indexOf(state.current)+1)+' / '+state.queue.length;
+  updateNext();
   $('like').classList.toggle('liked',!!(current&&current.favorite));
   $('like').setAttribute('aria-pressed',!!(current&&current.favorite));
   $('like').disabled=!current;
@@ -242,22 +291,19 @@ function render(next){
   if(document.activeElement!==$('search'))$('search').value=state.query||'';
   if(view==='library')library();
   if(view==='queueList')queueList();
+  if(view==='downloads')recentDownloads();
   if(next.warning)toast(next.warning);
 }
 function clock(ms,duration) {
-  let ratio=duration?Math.min(ms/duration,1):0;
-  $('duration').textContent=fmt(duration);
-  $('elapsed').textContent=fmt(ms);
-  $('progress').style.width=(100*ratio)+'%';
-  if(!seeking){$('seek').max=duration||1;$('seek').value=ms}
-  $('seek').setAttribute('aria-valuetext',fmt(ms)+' de '+fmt(duration));
-  $('floatTime').textContent=fmt(ms);
-  $('floatDuration').textContent=fmt(duration);
-  if(!seeking){$('floatSeek').max=duration||1;$('floatSeek').value=ms}
-  $('floatSeek').setAttribute('aria-valuetext',fmt(ms)+' de '+fmt(duration));
-  $('floatSeek').style.setProperty('--at',100*ratio+'%');
-  const bars=$('bars').children;
-  for(let i=0;i<bars.length;i++)bars[i].classList.toggle('elapsed',i<bars.length*ratio);
+  const ratio=duration?Math.max(0,Math.min(ms/duration,1)):0;
+  const elapsed=fmt(ms),total=fmt(duration);
+  $('duration').textContent=$('floatDuration').textContent=total;
+  $('elapsed').textContent=$('floatTime').textContent=elapsed;
+  for(const slider of seekSliders){
+    if(!seeking){slider.max=duration||1;slider.value=ms}
+    slider.setAttribute('aria-valuetext',elapsed+' de '+total);
+    slider.previousElementSibling.style.setProperty('--at',100*ratio+'%');
+  }
   $('arm').style.transform='rotate('+(ratio*19)+'deg)';
   lyrics.time(ms);
 }
@@ -427,7 +473,7 @@ const lyrics=(()=>{
     if(on&&!current)return;
     requested=on;
     toggle.setAttribute('aria-pressed',String(on));
-    const label=on?'Volver al vinilo':'Mostrar letra';
+    const label=on?'Volver al reproductor':'Mostrar letra';
     toggle.setAttribute('aria-label',label);
     toggle.title=label+' (L)';
     if(!on&&current)toggle.focus({preventScroll:true});
@@ -469,7 +515,7 @@ const lyrics=(()=>{
     request('lyrics_offset');
   }
   toggle.onclick=()=>{
-    if(view==='listening'){go(libraryView);if(!requested)open(true)}
+    if(['listening','downloads','settings'].includes(view)){go('solo');if(!requested)open(true)}
     else open(!requested);
   };
   $('lyricClose').onclick=()=>open(false);
@@ -502,7 +548,7 @@ const lyrics=(()=>{
   };
   new ResizeObserver(()=>center()).observe(lines);
   document.fonts.ready.then(()=>center());
-  return {trackChanged,receive,back,time,resume,changed};
+  return {trackChanged,receive,back,time,resume,changed,close:()=>{if(requested)open(false)}};
 })();
 function library(){
   all('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',state.filter===b.dataset.filter));$('sort').value=state.sort||'recent';
@@ -679,6 +725,10 @@ function animate(){
   $('motion').textContent=motion?'Sí':'No';
   document.body.classList.toggle('still',!motion);
 }
+// No contraer la búsqueda entre pulsar y soltar un botón de navegación.
+document.querySelector('header nav').addEventListener('pointerdown',e=>{
+  if(document.activeElement===$('search')&&e.target.closest('button'))e.preventDefault();
+});
 $('search').onfocus=()=>go('library');
 $('search').onclick=()=>go('library');
 $('search').oninput=()=>{
@@ -688,7 +738,7 @@ $('search').oninput=()=>{
 $('search').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
 $('sort').onchange=()=>{send('filter',{sort:$('sort').value});$('listing').scrollTop=0};
 all('[data-filter]').forEach(btn=>btn.onclick=()=>{send('filter',{filter:btn.dataset.filter});$('listing').scrollTop=0});
-for(const slider of [$('seek'),$('floatSeek')]){
+for(const slider of seekSliders){
   slider.oninput=e=>{if(!seeking)lyrics.resume();seeking=true;clock(Number(e.target.value),Number(e.target.max))};
   slider.onchange=e=>{seeking=false;send('seek',{position:Number(e.target.value)})};
   slider.onpointercancel=()=>{seeking=false;clock(state.position||0,current?.duration||0)};
@@ -699,11 +749,12 @@ document.addEventListener('click',e=>{
   const btn=e.target.closest('button');
   if(!btn)return;
   const {act,go:dest,id}=btn.dataset;
-  if(dest){go(dest);return}
+  if(dest){if(dest==='solo')lyrics.close();go(dest);return}
   switch(act){
     case 'toggle':case 'prev':case 'next':if(!current){if(floating)toggleFloating();go('downloads');break}send(act);break;
     case 'playAll':case 'select':closeSheet();send('select',{id:id||state.order[0]});break;
-    case 'info':if(floating){if(e.detail===0)toggleFloating()}else details(state.current);break;
+    case 'info':if(floating){if(e.detail===0)toggleFloating()}else{lyrics.close();go('solo')}break;
+    case 'showQueue':go('queueList');break;
     case 'mute':mute();break;
     case 'queueSelect':send('select',{id,keep_queue:true});break;
     case 'queueOptions':queueOptions(id);break;

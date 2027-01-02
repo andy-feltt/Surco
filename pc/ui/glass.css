@@ -1,0 +1,334 @@
+/* Liquid Glass · Windows. Un solo fondo para todas las vistas. */
+:root {
+  --face:"DM Sans","Segoe UI",sans-serif;
+  --head:clamp(56px,9vh,70px);--foot:clamp(58px,9vh,70px);
+  --pad:clamp(20px,3.45vw,70px);
+  --ink:#17162b;--paper:#f8f8fc;--muted:#3d3d52;--line:#19183338;
+  --wash:#f6f7ffe0;--film:#fff6;--hint:#25283f;--hot:#ae1f52;
+  --glass:linear-gradient(137deg,#ffffffdc,#ffffff80),#ffffff26;
+  --shadow:inset 1px 1.5px 2px #fff,inset -1px -1px 2px #ffffffb8,0 7px 19px #12143714;
+  --action:#19192c;--actionInk:#fff;
+}
+:root.dark {
+  --ink:var(--lg-ink);--muted:var(--lg-dim);--line:#ffffff36;--paper:#151426;
+  --hint:#f2f1ff;--wash:#0c103478;--film:#ffffff20;--hot:#ffb3d2;
+  --glass:var(--lg-glass);--shadow:var(--lg-shadow);
+  --action:#fff;--actionInk:var(--lg-active);
+}
+:root.surco-oled {--paper:#000;--glass:#09090b;--shadow:inset 0 0 0 1px #fff3;--wash:#000}
+html,body,button,input,select,output,.scroller{font:500 15px/1.32 var(--face)}
+body #app{background:var(--paper);color:var(--ink);isolation:isolate}
+#app:before,#app:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
+#app:before{background:var(--lg-scene) center 59% / cover no-repeat,var(--lg-base)}
+#app:after{background:linear-gradient(140deg,#fff9,var(--wash));backdrop-filter:blur(19px)}
+.dark #app:after{background:linear-gradient(135deg,#101031a8,#0a0926b5);backdrop-filter:blur(14px)}
+.showcase #app:after{backdrop-filter:none;background:linear-gradient(100deg,#ffffff45 10%,#f7f5ffde 70%)}
+.dark .showcase #app:after{background:linear-gradient(175deg,#07072970,#0807271c 29%,#0a0c2552 65%,#070719b8),linear-gradient(90deg,transparent 26%,#080c309c 54%,#080c30ad 88%)}
+body:has(#lyrics:not([hidden])) #app:after{backdrop-filter:blur(6px)}
+.surco-oled #app:before,.surco-oled #app:after{display:none}
+#app :where(h1,h2,h3,p,.caption,.hint,.setting,small,.hint,output,.btn,.line,.row,select,input,time,.keys,.detail,.list-caption,.credits,.list-caption button,.row strong,.current strong,.row .num,.themes button,.fadeControl label,.fadeScale,.floatTimeline){font-family:var(--face)}
+#app .icon,#app button{transition:background-color .16s,box-shadow .16s}
+#app button:not(:disabled):hover{filter:brightness(1.1)}
+#app .icon:not(:disabled):hover{background-color:var(--film)}
+#app button:focus-visible,#app input:focus-visible,#app select:focus-visible,#styleDialog button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#app .liked{color:var(--hot)}
+#app .btn.primary,#app .transport .play,#app #filter button[aria-pressed=true]{color:var(--actionInk);background:var(--action)}
+#app .transport .play{box-shadow:0 2px 12px #09092a3d,inset 0 -2px 6px #2a224322}
+#app .transport :is([data-act=next],[data-act=prev]) svg{fill:currentColor;stroke-width:2.6}
+#app .transport [aria-pressed=false]{opacity:.94}
+#app .transport [aria-pressed=true]{background:var(--film)}
+#app .muted,#app .hint,#app .caption,#app small,#app .row .num,#app .rowHeart:not(.liked),#app .list-caption,#app .dropzone,#app .connection p{color:var(--muted)}
+/* Los grupos de acciones dejan la cabecera libre de una barra opaca. */
+#app header{padding:0 var(--pad);margin-top:clamp(6px,1.4vh,20px);gap:15px;background:none;box-shadow:none;border:none;z-index:2}
+#app .brand{font:800 clamp(25px,2.85vw,36px)/1 var(--face);gap:7px;text-transform:lowercase;letter-spacing:-.075em;padding:0;color:var(--ink)}
+#app .brand svg{transform:none;width:1.03em;height:1.03em}
+header nav{flex:1;justify-content:flex-end;gap:0}
+.destinations,.appTools,.prefCard,#app .downloadEntry,#app .connection,#app .listenSummary,#app .listenGrid section,
+#app #player #like,body:not(.floating) #app #mini,.showcase #stage .transport,.showcase #app #mini .volume>.icon,.showcase #app #upNext,#lyrics .lyricHead>.icon {
+  border:none;background:var(--glass);box-shadow:var(--shadow);backdrop-filter:blur(16px) saturate(132%);
+}
+.destinations,.appTools{display:flex;align-items:center;padding:5px;border-radius:44px;gap:3px}
+.destinations{margin:0 auto}
+#app nav .navBtn{height:40px;gap:7px;padding:0 clamp(12px,1.3vw,25px);font:650 14px var(--face);letter-spacing:-.02em}
+#app nav .navBtn svg{width:18px;height:18px}
+#app nav button:hover,#app nav button.active,.volume .icon.active{background:var(--film);color:var(--ink)}
+#app nav button.active{background:#ffffff63;box-shadow:inset 0 1.4px 1px #fffd,0 2px 6px #1410241f}
+.dark #app nav button.active{background:#ffffff35}
+#app .windowTools{margin:0;gap:1px}
+#app header .icon{width:36px;height:38px;margin:0}
+#app .windowTools:before{margin:0 4px}
+#app #searchBox{position:relative;flex:none;border:0;background:transparent;box-shadow:none;width:36px;height:38px;padding:0;gap:0;justify-content:center;color:var(--ink)}
+#searchBox kbd{display:none}
+#app #search{font:500 14px var(--face);width:100%;height:100%;cursor:pointer;position:absolute;inset:0;opacity:0}
+#app #searchBox:is(:focus-within,:has(#search:not(:placeholder-shown))){
+  width:clamp(156px,calc(89vw - 855px),296px);gap:8px;padding:0 12px;background:var(--film)
+}
+#app #searchBox:is(:focus-within,:has(#search:not(:placeholder-shown))) #search{position:static;min-width:0;opacity:1;cursor:text;outline:none}
+#app #searchBox:focus-within{outline:1px solid var(--ink);outline-offset:-1px}
+#app #search::placeholder{color:var(--muted)}
+@media(max-width:1100px){
+ #app nav:has(#search:is(:focus,:not(:placeholder-shown))) .navBtn{padding:0;width:42px;font-size:0;gap:0}
+}
+/* Biblioteca y cola conservan el disco activo, los gestos y un acceso a Sonando. */
+#app main{width:100%;max-width:1800px;margin:0 auto;grid-template-columns:minmax(0,1fr) 31%;gap:clamp(15px,2.6vw,45px);padding:clamp(12px,2.6vh,32px) var(--pad)}
+#app #right{grid-area:1/1;box-shadow:none;background:transparent}
+#app #player{grid-area:1/2;background:none;padding:0;overflow:hidden;border:0}
+body:is([data-view=library],[data-view=queueList]) #app #player:has(#lyrics[hidden]){padding:clamp(14px,2.5vh,38px) clamp(17px,2.3vw,46px);background:var(--glass);border-radius:clamp(30px,4vw,62px);box-shadow:var(--shadow)}
+#app #stage{padding:0;min-height:0;max-width:none;gap:clamp(9px,1.9vh,23px);align-items:stretch;justify-content:center}
+#app #deck{margin:0;max-width:100%;max-height:100%;width:100%;height:auto;aspect-ratio:470/385;flex-shrink:1;min-height:0;flex-basis:auto}
+#app #deck[data-player=liquid]{aspect-ratio:1;--lg-disc-size:100%;border-radius:50%;width:min(100%,34vh);flex:none}
+#app #player:not(:has(#lyrics[hidden])){background:none;box-shadow:none}
+#app #stage .track-meta{padding-top:0;min-width:0}
+#app #title{font:650 clamp(22px,2.55vw,47px)/1.13 var(--face);letter-spacing:-.054em}
+#app #player #artist{font:540 clamp(14px,1.38vw,21px)/1.32 var(--face);letter-spacing:-.03em;padding:2px 0;color:var(--muted);background:none;border-radius:0}
+#app #player #like{width:38px;height:38px;border-radius:50%;margin:0}
+#app #player #like svg{width:21px;height:21px}
+#app #queue{font:600 12px var(--face);gap:5px;letter-spacing:0;min-height:27px}
+#app .nowCaption{display:none;align-items:center;gap:9px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:680}
+#album{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.nowCaption svg{width:20px;height:20px}
+#app .timeline{width:100%;display:grid;grid-template-columns:1fr 1fr;row-gap:0;margin:0 auto;min-height:0}
+#app .timeline time{font:600 13px var(--face);font-variant-numeric:tabular-nums;letter-spacing:0;color:var(--muted)}
+#duration{text-align:right}
+#app .timeline .wave{grid-row:1;grid-column:1/-1;height:clamp(28px,4.6vh,44px)}
+.showcase #app .timeline .wave{height:clamp(38px,6.5vh,66px)}
+#app .wave{outline:none;border-radius:9px}
+#app .wave:has(input:focus-visible){outline:2px solid currentColor;outline-offset:2px}
+/* La máscara recorre las barras sin modificar su altura durante la escucha. */
+.waveBars{
+  display:flex;align-items:center;justify-content:space-between;width:100%;height:86%;pointer-events:none;
+  color:var(--ink);mask-image:linear-gradient(to right,#000 var(--at,0%),#0005 var(--at,0%))
+}
+.waveBars span{width:1.35%;min-height:4px;border-radius:99px;background:currentColor}
+.surco-dynamic .floatTimeline .waveBars{color:var(--surco-ink)}
+.floatTimeline .waveBars span{min-height:3px}
+#app .wave input{position:absolute;inset:0;width:100%;height:100%;opacity:0;appearance:none;cursor:pointer;touch-action:pan-y}
+#app .wave input::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+#app #stage>.openPlayer{margin:0;width:100%;min-height:39px;align-self:center;border-radius:44px;font-size:14px}
+#stage:has(#lyrics:not([hidden]))>.openPlayer,body[data-view=solo] #app #stage>.openPlayer{display:none}
+body:is([data-view=library],[data-view=queueList]) #app main:has(#lyrics:not([hidden])){grid-template-columns:minmax(0,1fr) 43%}
+body:is([data-view=solo],[data-view=settings],[data-view=downloads],[data-view=listening]) #app main{grid-template-columns:minmax(0,1fr)}
+body[data-view=solo] #app #player{grid-area:1/1;background:transparent}
+body:is([data-view=settings],[data-view=downloads],[data-view=listening]) #app #player{display:none}
+/* Sonando utiliza el mismo transporte que las otras seis vistas. */
+.showcase #app #stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:1fr auto auto auto 1fr;gap:clamp(12px,2.75vh,35px) clamp(36px,6.2vw,110px);width:92%;max-width:1420px}
+.showcase #app #stage #deck{grid-area:1/1/-1/2;justify-self:center;max-width:min(100%,72vh);width:100%}
+.showcase #app #stage #deck[data-player=liquid]{max-width:min(100%,58vh)}
+.showcase #app .track-meta{grid-area:2/2}
+.showcase #app .nowCaption{display:flex;margin-bottom:clamp(10px,2.3vh,29px)}
+.showcase #app #title{font-size:clamp(44px,min(7.2vw,9.4vh),108px);font-weight:560;letter-spacing:-.071em;line-height:1.07}
+.showcase #app #title.long{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;
+  font-size:clamp(30px,min(4.95vw,6.7vh),78px);letter-spacing:-.054em;line-height:1.12
+}
+.showcase #app #player #artist{font-size:clamp(19px,2vw,32px);font-weight:500}
+.showcase #app #player #like{width:50px;height:50px}
+.showcase #app #player #like svg{width:25px;height:25px}
+.showcase #app #queue{display:none}
+.showcase #app .timeline{grid-area:3/2}
+.showcase #app .timeline time{font-size:14px}
+.showcase #stage .transport{grid-area:4/2;min-width:0;border-radius:80px;justify-content:space-between;gap:3px;padding:clamp(7px,1vh,14px) clamp(12px,1.8vw,30px)}
+.showcase #app .transport .icon{width:clamp(38px,4.2vw,62px);height:clamp(38px,4.2vw,62px)}
+.showcase #app .transport .icon svg{width:clamp(20px,2.1vw,30px);height:clamp(20px,2.1vw,30px)}
+.showcase #app .transport .play{width:clamp(54px,6.4vw,92px);height:clamp(54px,6.4vw,92px);color:var(--actionInk);background:var(--action)}
+.showcase #app .transport .play svg{height:42%;width:42%}
+#app #upNext{display:none}
+body:not(.floating) #app #mini{min-width:0;margin:0 max(4.2vw,(100vw - 1620px)/2) clamp(12px,2.55vh,30px);padding:0 clamp(15px,2vw,32px);border-radius:54px;gap:14px}
+#mini .current img{border-radius:50%;width:44px;height:44px}
+#mini .current strong,#upNext strong{font:700 16px/1.15 var(--face);letter-spacing:-.028em}
+#mini .current small,#upNext small{font:500 13px/1.35 var(--face);margin:3px 0 0}
+#mini .transport .play{width:43px;height:43px}
+#mini .transport{gap:clamp(4px,.8vw,18px)}
+#mini .transport .icon svg{width:20px;height:20px}
+#mini .volume{gap:5px}
+#app #mini .volume .icon{margin:0;width:36px;height:36px;border-radius:50%}
+#app #mini #lyricToggle[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#app #mini #volPct{font:600 12px var(--face)}
+#app #volume{width:clamp(66px,9vw,140px)}
+#app #volume::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--ink) var(--vol),var(--line) var(--vol))}
+#app #volume::-webkit-slider-thumb{background:var(--ink)}
+body.showcase #app #mini{display:flex;background:none;box-shadow:none;backdrop-filter:none;justify-content:center;gap:14px;padding:0;margin-bottom:clamp(16px,3.6vh,52px);--dock:clamp(53px,8.2vh,73px);flex-basis:var(--dock)}
+.showcase #mini .current{display:none}
+body.showcase #mini .volume{display:contents}
+body.showcase #app #mini .volume>.icon:not(#mute){width:var(--dock);height:var(--dock)}
+.showcase #app #upNext{display:flex;border-radius:70px;align-items:center;height:var(--dock);padding:7px 27px 7px 8px;gap:13px;text-align:left;max-width:35vw}
+#upNext img{width:calc(var(--dock) - 16px);height:calc(var(--dock) - 16px);border-radius:50%;object-fit:cover}
+#upNext span{min-width:0}
+#upNext small,#upNext strong{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#upNext small{margin:0 0 1px;font-size:12px}
+.showcase #app #mini #lyricToggle{order:-1}
+.showcase #mini :is(#volume,#mute,#volPct){position:absolute;top:50%;transform:translateY(-50%)}
+.showcase #mini #volume{right:43px}
+.showcase #mini #mute{right:calc(clamp(66px,9vw,140px) + 50px)}
+.showcase #mini #volPct{right:0;margin:0}
+body.floating #app #mini{background:var(--glass);backdrop-filter:blur(26px);box-shadow:var(--shadow);color:var(--ink)}
+body.floating #app #mini .transport{gap:14px}
+body.floating #app #mini .transport .play{height:40px;width:40px}
+body.floating #app #mini .current img{width:50px;height:50px}
+#app .floatTimeline{font:600 12px var(--face)}
+/* Letras sobre la misma imagen de fondo. */
+#app #lyrics{--lyric-muted:var(--muted);--lyric-wash:var(--line)}
+#app .lyricHead,#app #lyricTiming,#app #lyricTiming button{font-family:var(--face)}
+#app .lyricHead>.icon{width:35px;height:35px;border-radius:50%}
+#app #lyricLines .verse{font-family:var(--face);letter-spacing:-.035em;text-align:center;font-weight:550;opacity:.8;padding-inline:3%;line-height:1.24}
+#app #lyricLines button[aria-current=true]{color:var(--ink);font-weight:770;opacity:1;text-shadow:0 1px 14px #8585a350}
+#app #lyricLines button[aria-current=true]:before{content:none}
+#app #lyricLines button:hover{opacity:1}
+body[data-view=solo] #app #lyricLines button.verse{font-size:clamp(24px,min(3.2cqw,6.2cqh),54px)}
+body[data-view=solo] #app #lyricLines button[aria-current=true]{font-size:clamp(32px,min(4.1cqw,7.6cqh),72px)}
+#app #lyrics:not([hidden])~.timeline{max-width:680px}
+body[data-view=solo] #app #lyrics:not([hidden])~.timeline{margin-top:0}
+body.reading #app #stage{gap:0}
+body[data-view=solo] #app main:has(#lyrics:not([hidden])){max-width:none}
+body.reading #app main{padding:0}
+body.reading #app .timeline{display:none}
+#app #lyricStatus{font:700 29px var(--face)}
+#app .btn,#app #lyricChoices .btn{border-radius:44px;font-size:14px;font-weight:650}
+#app .btn:not(.primary){background:var(--film);color:var(--ink);border-color:var(--line)}
+#app .screen.page{padding:0;max-width:1320px;color:var(--ink)}
+#app .page h1{font:750 clamp(33px,4vw,61px)/1.14 var(--face);letter-spacing:-.058em}
+#app .page>.line:first-child{margin:0 0 clamp(12px,2.5vh,28px);min-height:0}
+#app #library .toolbar{gap:10px}
+#app #filter{gap:4px}
+#app #filter button,#app #sort{font:620 clamp(13px,1.25vw,16px) var(--face);border-radius:44px;height:35px}
+#app #filter button{padding:0 clamp(10px,1.1vw,18px)}
+#app #filter button:not([aria-pressed=true]):hover{background:var(--film)}
+#app #sort{padding-right:22px}
+#app .list-caption{margin-top:8px;border-color:var(--line);font-size:14px;font-weight:530}
+#app .list-caption button{font-size:14px}
+#app #listing{margin:6px 0 0;padding:0 3px 0 0;scrollbar-gutter:stable}
+#app .row{border:0;padding:8px 13px;gap:13px;border-radius:50px;min-height:58px}
+#app .row:after{content:none}
+#app .row.now:before,#app .row:hover:before{border-radius:50px;inset:0;background:var(--glass);box-shadow:var(--shadow)}
+#app .row:not(.now):hover:before{background:var(--film);box-shadow:none}
+#app .row.now strong,#app .row.now .num,#app .row .rowHeart:not(.liked){color:var(--ink)}
+#app .row .num,#app .row time{font:500 14px var(--face);letter-spacing:-.015em;font-variant-numeric:tabular-nums}
+#app .row .num{width:23px;text-align:center}
+#app .row.now .num svg{margin:auto}
+#app .row .choose{gap:14px}
+#app .row img,#app .listenTrack img{border-radius:50%}
+#app .row img{width:clamp(42px,6vh,62px);height:clamp(42px,6vh,62px)}
+#app .row strong{font:700 clamp(16px,1.48vw,22px)/1.2 var(--face);letter-spacing:-.026em}
+#app .row small{font:500 clamp(13px,1.2vw,17px)/1.23 var(--face);margin-top:3px}
+#app .row .icon{margin-right:0}
+#app .dropzone{border-radius:32px;margin-top:12px;min-height:42px;font:550 14px var(--face);border-color:var(--line)}
+#queueSongs .row.moving,#queueSongs .row.swiping{background:var(--paper)}
+#app .page h2,#app #sheet h2,#pairDialog h2,#app #empty h2{font:700 clamp(20px,1.9vw,30px)/1.19 var(--face);letter-spacing:-.043em}
+#app .page h3{font:690 17px/1.2 var(--face)}
+#app .caption,#app #settings .hint,#app .hint{font:500 14px/1.48 var(--face)}
+#app .connection,#app .prefCard,#app .listenSummary,#app .listenGrid section{border-radius:32px;padding:clamp(19px,2vw,30px)}
+#app .connection{padding:14px 22px}
+#app #downloads,#app #settings,#app #listening{padding:0 6px 20px;scrollbar-gutter:stable}
+#app #downloads{max-width:1020px}
+#downloads .downloadEntry{display:flex;align-items:center;gap:12px;padding:9px 11px 9px 24px;border-radius:60px}
+#app #downloads .downloadEntry .field{font:500 16px var(--face);flex:1;min-width:0;box-shadow:none;border:0;background:transparent;margin:0;color:var(--ink);padding:0}
+#app #downloads .field::placeholder{color:var(--muted);font:500 15px var(--face)}
+#app #downloads .downloadEntry:focus-within{outline:2px solid var(--ink);outline-offset:2px}
+#app #download{margin:0;width:auto;padding:0 23px}
+#app #recentDownloads h2{margin:24px 0 12px}
+#app #savedSongs{width:auto;padding:0 23px}
+#app .preferences{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#app .prefLink{grid-area:1/2/3/3}
+#app .prefCard h2{margin:12px 0}
+#app .prefCard h2:first-child{margin-top:0}
+#app .prefCard .appearance h2{margin:0}
+#app #settings .setting,#app .prefCard label,#app #editStyle{font:620 15px var(--face);border-color:var(--line)}
+#app #styleSummary,#app .prefCard .keys,#app .prefCard .fadeScale,#app .credits{font:520 13px/1.5 var(--face)}
+#app #settings .hint{margin:8px 0}
+#app .prefCard .connection{background:var(--film);box-shadow:none;padding:14px 17px}
+#app .prefCard .themes,#app .prefCard .themes button{font:610 13px var(--face);border-radius:30px}
+#app #sharing{border-radius:20px}
+#app .preferences .keys{margin:0}
+#app kbd{color:var(--muted);border-color:var(--line)}
+#app #settings .switch{margin-left:8px;flex:none}
+#app #listening{--track:var(--film);--quiet:var(--muted);--signal:var(--ink);font-size:14px}
+#app .deviceScope select{font:600 14px var(--face);border-radius:42px}
+#app .listenSummary{gap:25px}
+#app .listenGrid{gap:18px;margin-top:18px}
+#app #listenTotal{font:740 clamp(42px,5vw,80px)/1 var(--face);letter-spacing:-.064em}
+#app #listenHours :is(span,i){border-radius:15px}
+#app #listenHours .peak{background:var(--ink)}
+#app #listenHours i{background:var(--muted)}
+#app .listenEntry,#app .listenTrack,#app .listenTime div,#app .listenEntry strong,#app .listenTrack b{font:550 14px var(--face)}
+#app .listenEntry strong,#app .listenTrack b{font-weight:740}
+#app .listenGuide,#app #listenPeak{font-size:14px}
+#app #sheet,#styleDialog,#pairDialog{border-radius:34px;background:var(--paper);border:1px solid var(--line);font:520 15px var(--face);color:var(--ink)}
+#styleDialog .styleShowcase{background:linear-gradient(#110f3440,#15183b90),var(--lg-scene) center/cover;color:white}
+.surco-oled #styleDialog .styleShowcase{background:#000}
+#styleDialog h2,#styleDialog #styleCurrent{font:730 29px var(--face);letter-spacing:-.04em}
+#styleDialog .choiceLabel,#styleDialog button,#styleDialog .choiceLabel span{font-family:var(--face)}
+#styleDialog .choiceLabel,#styleDialog .styleToggle{font-size:14px}
+#styleDialog .choiceGrid button{border-radius:12px;font-size:11px}
+#styleDialog .styleActions button{border-radius:26px}
+#app #sheet .detail,#app .connection button{font:550 14px var(--face)}
+#app #sheet{backdrop-filter:blur(30px)}
+#app #toast{font:540 14px var(--face);border-radius:30px}
+#app #drag{font:720 35px var(--face)}
+#app select option{color:var(--ink);background:var(--paper)}
+/* Las portadas aportan color a la selección, el volumen y el transporte compacto. */
+.surco-dynamic #app .row.now:before{background:var(--glass);background-color:var(--surco-tint)}
+.surco-dynamic #app .row.now .num{color:var(--surco-ink)}
+.surco-dynamic #app #mini .transport .play,.surco-dynamic #app #filter button[aria-pressed=true]{color:var(--paper);background:var(--surco-ink)}
+.surco-dynamic #app #mini .transport .play{box-shadow:none}
+.surco-dynamic #app #listenHours .peak{background:var(--surco-ink)}
+.surco-oled #app #player,.surco-oled #app #right{background:#000!important;box-shadow:none!important}
+@media(max-width:1110px){
+ #app nav .navBtn{font-size:13px;padding:0 11px;gap:6px}
+ #app .brand{font-size:26px}
+ #app .windowTools{gap:0}
+ #app .row{gap:8px}
+ #app .row .choose{gap:9px}
+ #app .row .num{width:18px}
+ #app .row .icon{width:29px}
+ #app #filter button{font-size:12px;padding:0 9px}
+ #app #sort{font-size:12px}
+ #app #volPct{display:none}
+ .showcase #mini #mute{right:calc(clamp(66px,9vw,140px) + 10px)}
+ .showcase #mini #volume{right:0}
+}
+@media(max-width:960px){
+ #app nav .navBtn{padding:0;width:42px;font-size:0;gap:0}
+ #app header{gap:8px}
+ #app main{grid-template-columns:minmax(0,1fr) 33%;gap:14px}
+ #app #title{font-size:23px}
+ #app #filter button{height:30px}
+ #app .row .num{display:none}
+ #app .row .icon{width:29px}
+ #app #player #like{width:34px;height:34px}
+ #app #player #like svg{width:18px;height:18px}
+ #app .row{gap:6px;padding:7px 10px}
+ #app #mini .volume{gap:3px}
+ #app #mini #volume{width:68px}
+ .showcase #mini #mute{right:74px}
+ #app #mini .transport{gap:3px}
+ #app .prefCard .themes button{font-size:12px;padding:7px}
+ #app .prefCard .appearance{gap:8px;flex-wrap:wrap}
+ #app #styleSettings .setting{gap:8px}
+}
+@media(max-width:800px){
+ #app header .icon{width:32px}
+ #app #mini .volume #volume{width:59px}
+ #app #mini .volume .icon{width:31px}
+ body.showcase #app #mini .volume>.icon:not(#mute){width:var(--dock)}
+ .showcase #mini #mute{right:62px}
+ .showcase #app #upNext{max-width:30vw}
+ #app #library .toolbar{gap:5px}
+ #app .page h1{font-size:32px}
+ #app #settings .setting{font-size:14px}
+ #app .preferences{gap:13px}
+ #app .page .prefCard{padding:17px}
+}
+@media(max-height:650px){
+ #app header{margin-top:3px}
+ #app main{padding-block:10px}
+ #app #stage{gap:8px}
+ body:is([data-view=library],[data-view=queueList]) #app #player:has(#lyrics[hidden]){padding:13px 16px}
+ #app .page>.line:first-child{margin-bottom:9px}
+ #app #deck[data-player=liquid]{width:min(100%,32vh)}
+ #app #title{font-size:24px}
+ .showcase #app #title{font-size:clamp(42px,7vw,60px)}
+ #app #stage>.openPlayer{min-height:34px}
+ #app .page h1{font-size:32px}
+ #app #stage #queue{min-height:24px}
+}
+@media(prefers-reduced-motion:reduce){#app button{transition:none}}

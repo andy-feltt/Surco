@@ -4,11 +4,11 @@
   const $ = id => document.getElementById(id);
   const deck = $('deck'), root = document.documentElement, tv = !!$('screen');
   const catalog = {
-    player: [['turntable','Tocadiscos'],['cassette','Casete'],['cd','CD'],['cover','Portada']],
+    player: [['liquid','Liquid Glass'],['turntable','Tocadiscos'],['cassette','Casete'],['cd','CD'],['cover','Portada']],
     vinyl: [['black','Negro'],['clear','Transparente'],['red','Rojo'],['white','Blanco'],['rainbow','Multicolor'],['art','Ilustrado']],
     base: [['classic','Clásico'],['modern','Moderno'],['wood','Madera'],['metal','Metálico'],['minimal','Minimalista']]
   };
-  const defaults = {player:'turntable',vinyl:'black',base:'classic',label:false,dynamic:false,oled:false};
+  const defaults = {player:'liquid',vinyl:'black',base:'classic',label:false,dynamic:true,oled:false};
   const config = Object.assign({},defaults);
   const key='surco.appearance.v1';
   function assign(options) {
@@ -202,6 +202,8 @@
   }
   function showArt() {
     const real=art && !/disc\.svg$/.test(art);
+    root.style.setProperty('--surco-art',real?'url('+JSON.stringify(art)+')':'none');
+    root.classList.toggle('surco-artwork',!!real);
     deck.querySelectorAll('.art-photo').forEach(el=>el.setAttribute('href',art || 'disc.svg'));
     deck.querySelector('.albumPhoto').src=art || 'disc.svg';
     deck.classList.toggle('record-label',!!(real && config.label));
@@ -210,8 +212,8 @@
   function update(obj) {
     if (typeof obj.playing==='boolean') playing=obj.playing;
     deck.classList.toggle('is-spinning',playing);
-    if (obj.cover && obj.cover!==art) {
-      art=obj.cover;
+    if ('cover' in obj && (obj.cover||'')!==art) {
+      art=obj.cover||'';
       showArt();
       if (config.dynamic) pickColor(art);
       syncPreview();
@@ -273,6 +275,7 @@
   }
   function desktop() {
     const playerIcons=[
+      '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="M5 12a7 7 0 0 1 7-7m7 7a7 7 0 0 1-7 7"/>',
       '<rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="10" cy="12" r="5"/><path d="M19 7v6l-3 3"/>',
       '<rect x="1" y="5" width="22" height="15" rx="3"/><circle cx="7" cy="12" r="2"/><circle cx="17" cy="12" r="2"/><path d="M7 19l1-2h8l1 2"/>',
       '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/><path d="M6 9a7 7 0 0 1 4-4m8 10a7 7 0 0 1-4 4"/>',
@@ -308,7 +311,8 @@
   deck.classList.add('surcoDeck');
   const alternatives=document.createElement('div');
   alternatives.className='surcoAlternatives'; alternatives.setAttribute('aria-hidden','true');
-  alternatives.innerHTML=cassette()+compactDisc()+'<img alt="" class="albumPhoto" draggable="false">';
+  alternatives.innerHTML='<div class="liquidDisc"><div class="liquidRim"></div><div class="liquidLabel"></div></div>'+
+    cassette()+compactDisc()+'<img alt="" class="albumPhoto" draggable="false">';
   deck.appendChild(alternatives);
   if (!tv && $('styleSettings')) desktop();
   window.SurcoStyle={catalog,settings:()=>Object.assign({},config),set,update,open,reset};

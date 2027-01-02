@@ -2,7 +2,6 @@ package app.surco;
 
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -31,7 +30,8 @@ final class SongLibrary {
     private final MainActivity host;
     private final Ui ui;
     private final ListView list;
-    private final TextView filter, sort, count;
+    private final TextView count;
+    private final ImageView favorites,sort;
     private final LinearLayout play;
     private final ArrayList<JSONObject> songs = new ArrayList<>();
     private final Rows rows = new Rows();
@@ -43,58 +43,42 @@ final class SongLibrary {
         this.host = host;
         ui = host.ui;
         list = new ListView(host);
-        list.setDivider(new ColorDrawable(ui.line));
-        list.setDividerHeight(Math.max(1, ui.dp(.8f)));
+        list.setDivider(null);
+        list.setSelector(new ColorDrawable(Color.TRANSPARENT));
         list.setVerticalScrollBarEnabled(false);
         list.setClipToPadding(false);
         list.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            int pad = Math.min(ui.dp(33), Math.max(ui.dp(16), Math.round((r - l) * .065f)));
+            int pad = Math.min(ui.dp(33), Math.max(ui.dp(16), Math.round((r - l) * .046f)));
             if (list.getPaddingLeft() != pad) list.setPadding(pad, 0, pad, ui.dp(24));
         });
 
         // A scrolling header leaves most of a small display available for search results.
         LinearLayout header = ui.column();
-        header.setPadding(0, ui.dp(17), 0, 0);
+        header.setPadding(0, ui.dp(4), 0, ui.dp(3));
         LinearLayout heading = centeredRow();
-        TextView title = ui.title("Canciones", 42);
+        TextView title = ui.title("Biblioteca", 31);
         title.setSingleLine(true);
         title.setHorizontallyScrolling(false);
-        title.setAutoSizeTextTypeUniformWithConfiguration(24, 42, 1,
+        title.setAutoSizeTextTypeUniformWithConfiguration(18, 31, 1,
                 android.util.TypedValue.COMPLEX_UNIT_SP);
-        heading.addView(title, new LinearLayout.LayoutParams(0, ui.dp(50), 1));
-        View library = ui.imageButton("library", "Ocultar biblioteca", 41, 21, false, () -> host.go("player"));
-        library.setSelected(true);
-        library.setBackground(pill(false));
-        heading.addView(library, ui.dp(41), ui.dp(41));
-        heading.addView(ui.icon("folder", "Importar archivos Opus", () -> host.send("pick")),
-                ui.dp(44), ui.dp(44));
-        View download = ui.imageButton("download", "Descargar música", 41, 23, true, () -> host.go("downloads"));
-        download.setBackground(pill(true));
-        heading.addView(download, ui.dp(41), ui.dp(41));
+        heading.addView(title, new LinearLayout.LayoutParams(0, ui.dp(52), 1));
+        heading.addView(ui.icon("folder", "Importar archivos Opus", () -> host.send("pick")));
+        favorites=ui.imageButton("heart","Ver favoritas",44,20,false,
+                () -> host.send("filter","filter",filterIndex==1?"all":"favorites"));
+        sort=ui.imageButton("sort","Filtrar y ordenar",44,20,false,this::choices);
+        heading.addView(favorites);
+        heading.addView(sort);
         header.addView(heading, FILL, WRAP);
-
-        LinearLayout filters = centeredRow();
-        filters.setPadding(0, ui.dp(15), 0, ui.dp(17));
-        filter = strong(FILTER_NAMES[0], 12);
-        sort = strong(SORT_NAMES[0], 12);
-        filters.addView(choice(filter, true), new LinearLayout.LayoutParams(0, ui.dp(38), 4));
-        filters.addView(new View(host), new LinearLayout.LayoutParams(0, 1, 1));
-        filters.addView(choice(sort, false), new LinearLayout.LayoutParams(0, ui.dp(38), 5));
-        header.addView(filters, FILL, WRAP);
-
         LinearLayout caption = centeredRow();
-        count = strong("", 11);
+        count = strong("", 12);
         count.setTextColor(ui.muted);
         caption.addView(count, new LinearLayout.LayoutParams(0, WRAP, 1));
         play = centeredRow();
-        play.addView(mark("play", false, 14, 22));
-        play.addView(strong("Reproducir", 11));
+        play.addView(mark("play", false, 12, 21));
+        play.addView(strong("Reproducir", 12));
         play.setOnClickListener(v -> { if (!songs.isEmpty()) select(songs.get(0)); });
-        caption.addView(play, WRAP, ui.dp(43));
+        caption.addView(play, WRAP, ui.dp(37));
         header.addView(caption, FILL, WRAP);
-        View rule = new View(host);
-        rule.setBackgroundColor(ui.line);
-        header.addView(rule, FILL, Math.max(1, ui.dp(.8f)));
         list.addHeaderView(header, null, false);
         list.setHeaderDividersEnabled(false);
         list.setAdapter(rows);
@@ -111,8 +95,13 @@ final class SongLibrary {
         filterIndex = f;
         sortIndex = s;
         query = search;
-        filter.setText(FILTER_NAMES[f]);
-        sort.setText(SORT_NAMES[s]);
+        favorites.setImageBitmap(ui.asset(f==1?"liked":"heart"));
+        favorites.setColorFilter(f==1?ui.favorite:ui.ink);
+        favorites.setContentDescription(f==1?"Ver todas":"Ver favoritas");
+        favorites.setSelected(f==1);
+        sort.setSelected(s!=0||f>1);
+        sort.setBackground(sort.isSelected()?ui.glass(25):null);
+        sort.setContentDescription("Filtrar y ordenar. "+FILTER_NAMES[f]+", "+SORT_NAMES[s]);
         current = state.optString("current");
         playing = state.optBoolean("playing");
         HashMap<String, JSONObject> index = new HashMap<>();
@@ -127,7 +116,8 @@ final class SongLibrary {
             JSONObject t = index.get(order.optString(i));
             if (t != null) songs.add(t);
         }
-        count.setText(songs.size() + (songs.size() == 1 ? " canción" : " canciones"));
+        count.setText(songs.size() + (songs.size() == 1 ? " canción" : " canciones")
+                +(f>0?" · "+FILTER_NAMES[f]:"")+(s>0?" · "+SORT_NAMES[s]:""));
         play.setEnabled(!songs.isEmpty());
         play.setAlpha(songs.isEmpty() ? .4f : 1f);
         rows.notifyDataSetChanged();
@@ -153,42 +143,23 @@ final class SongLibrary {
         return label;
     }
 
-    private GradientDrawable pill(boolean filled) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(filled ? ui.ink : Color.TRANSPARENT);
-        shape.setStroke(ui.dp(1.4f), ui.ink);
-        shape.setCornerRadius(ui.dp(26));
-        return shape;
-    }
-
     private View mark(String name, boolean inverted, int size, int width) {
         View glyph = ui.imageButton(name, "", width, size, inverted, null);
         glyph.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return glyph;
     }
 
-    private LinearLayout choice(TextView name, boolean byFilter) {
-        LinearLayout chip = centeredRow();
-        chip.setGravity(Gravity.CENTER);
-        chip.setPadding(ui.dp(7), 0, ui.dp(7), 0);
-        chip.setBackground(pill(byFilter));
-        name.setGravity(Gravity.CENTER);
-        name.setHorizontallyScrolling(false);
-        name.setTextColor(byFilter ? ui.onInk : ui.ink);
-        name.setAutoSizeTextTypeUniformWithConfiguration(9, 12, 1,
-                android.util.TypedValue.COMPLEX_UNIT_SP);
-        if (!byFilter) chip.addView(mark("sort", false, 16, 21));
-        chip.addView(name, new LinearLayout.LayoutParams(0, FILL, 1));
-        if (byFilter) chip.addView(mark("down", true, 16, 21));
-        chip.setOnClickListener(v -> ui.dialog()
-                .setTitle(byFilter ? "Filtrar canciones" : "Ordenar canciones")
-                .setSingleChoiceItems(byFilter ? FILTER_NAMES : SORT_NAMES,
-                        byFilter ? filterIndex : sortIndex, (d, which) -> {
-                            d.dismiss();
-                            host.send("filter", byFilter ? "filter" : "sort",
-                                    byFilter ? FILTERS[which] : SORTS[which]);
-                        }).show());
-        return chip;
+    private void choices() {
+        host.ui.dialog().setTitle("Biblioteca").setItems(new String[]{
+                "Filtrar · "+FILTER_NAMES[filterIndex], "Ordenar · "+SORT_NAMES[sortIndex]},
+                (dialog,which)->choose(which==0)).setNegativeButton("Cerrar",null).show();
+    }
+    private void choose(boolean byFilter) {
+        ui.dialog().setTitle(byFilter?"Filtrar canciones":"Ordenar canciones")
+            .setSingleChoiceItems(byFilter?FILTER_NAMES:SORT_NAMES,byFilter?filterIndex:sortIndex,(d,which)->{
+                d.dismiss();
+                host.send("filter",byFilter?"filter":"sort",byFilter?FILTERS[which]:SORTS[which]);
+            }).setNegativeButton("Cancelar",null).show();
     }
 
     private View empty() {
@@ -225,16 +196,15 @@ final class SongLibrary {
     private final class Row {
         final LinearLayout row = centeredRow();
         final ImageView image = new ImageView(host);
-        final TextView title = ui.title("", 25), artist = ui.label("", 12), time = strong("", 12);
-        final View heart = mark("liked", false, 15, 21);
+        final TextView title = ui.title("", 16), artist = ui.label("", 13), time = strong("", 12);
+        final ImageView heart;
         final View levels = mark("levels", false, 18, 26);
-        final View more;
         JSONObject track;
 
         Row() {
             row.setTag(this);
-            row.setPadding(0, ui.dp(11), 0, ui.dp(11));
-            row.addView(image, ui.dp(50), ui.dp(50));
+            row.setPadding(ui.dp(8), ui.dp(9), ui.dp(2), ui.dp(9));
+            row.addView(image, ui.dp(45), ui.dp(45));
             LinearLayout labels = ui.column();
             labels.setPadding(ui.dp(12), 0, ui.dp(4), 0);
             for (TextView text : new TextView[] {title, artist}) {
@@ -245,25 +215,28 @@ final class SongLibrary {
             }
             artist.setTextColor(ui.muted);
             row.addView(labels, new LinearLayout.LayoutParams(0, WRAP, 1));
-            heart.setContentDescription("Favorita");
+            heart=ui.imageButton("heart","Favorita",44,19,false,()->host.send("favorite","id",track.optString("id")));
             levels.setContentDescription("En reproducción");
-            row.addView(heart);
             row.addView(levels);
+            time.setTextColor(ui.muted);
             row.addView(time, WRAP, WRAP);
-            more = ui.icon("more", "Opciones", () -> host.details(track.optString("id")));
-            row.addView(more, ui.dp(44), ui.dp(44));
+            row.addView(heart);
             row.setOnClickListener(v -> select(track));
+            row.setOnLongClickListener(v->{host.details(track.optString("id"));return true;});
         }
 
         void bind(JSONObject t) {
             track = t;
             title.setText(t.optString("title"));
             artist.setText(t.optString("artist"));
-            more.setContentDescription("Opciones de " + t.optString("title"));
             long seconds = t.optLong("duration") / 1000L;
             time.setText(String.format(Locale.ROOT, "%d:%02d", seconds / 60L, seconds % 60L));
             boolean active = playing && current.equals(t.optString("id"));
-            heart.setVisibility(t.optBoolean("favorite") ? View.VISIBLE : View.GONE);
+            boolean fav=t.optBoolean("favorite");
+            heart.setImageBitmap(ui.asset(fav?"liked":"heart"));
+            heart.setColorFilter(fav?ui.favorite:ui.ink);
+            heart.setContentDescription((fav?"Quitar de favoritas ":"Añadir a favoritas ")+t.optString("title"));
+            row.setBackground(current.equals(t.optString("id"))?ui.glass(36):null);
             levels.setVisibility(active ? View.VISIBLE : View.GONE);
             time.setVisibility(active ? View.GONE : View.VISIBLE);
             ui.art(image, t);

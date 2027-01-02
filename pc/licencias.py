@@ -20,7 +20,7 @@ lines = [
     "",
     "Componentes de la interfaz",
     "Microsoft.Web.WebView2 1.0.3800.47 · https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3800.47",
-    "Jersey 10, Press Start 2P y Space Mono · SIL Open Font License 1.1",
+    "Jersey 10, Press Start 2P, Space Mono y DM Sans · SIL Open Font License 1.1",
     "",
     "Dependencias de Rust para " + host,
     "",
@@ -35,7 +35,7 @@ def add(path, label):
 
 
 for font, name in (("jersey10", "Jersey 10"), ("pressstart2p", "Press Start 2P"),
-                   ("spacemono", "Space Mono")):
+                   ("spacemono", "Space Mono"), ("DM-Sans", "DM Sans")):
     add(root.parent / "web" / "fonts" / f"{font}-OFL.txt", name)
 
 # Las versiones de estos avisos corresponden a la DLL de webview2-com-sys.

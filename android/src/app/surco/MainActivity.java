@@ -29,7 +29,13 @@ public final class MainActivity extends Activity {
     private FrameLayout content,mini;
     private LinearLayout root;
     private EditText search;
-    private TextView miniTitle,miniArtist,brand;
+    private TextView miniTitle,miniArtist,heading;
+    private LinearLayout navigation, browseHeader, nowHeader;
+    private ImageView headerAction;
+    LiquidGlass.Wallpaper wallpaper;
+    private final String[] routes={"library","stats","downloads","settings"};
+    private boolean smallHeight,keyboard;
+    private String statsBack="library";
     private ImageView cover,miniPlay;
     private View progress, appHeader;
     private String page="",previous="player";
@@ -38,7 +44,7 @@ public final class MainActivity extends Activity {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final Runnable searchNow=()->send("filter","query",search.getText().toString());
     private int dp(float n){return ui.dp(n);}
-    int side(){return dp(Math.max(16,Math.min(33,getResources().getConfiguration().screenWidthDp*.067f)));}
+    int side(){return dp(Math.max(15,Math.min(31,getResources().getConfiguration().screenWidthDp*.046f)));}
     boolean motion(){return getSharedPreferences("surco",0).getBoolean("motion",true);}
     void toggleMotion(){
         getSharedPreferences("surco",0).edit().putBoolean("motion",!motion()).apply();
@@ -81,18 +87,13 @@ public final class MainActivity extends Activity {
                 }).setNegativeButton("Cerrar",null).show();
     }
     void appearanceChanged(){
-        int accent=appearance.accent();
-        progress.setBackgroundColor(accent);
-        brand.setTextColor(accent);
-        miniPlay.setColorFilter(accent);
-        CoverPalette colors=appearance.background();
-        if(colors!=null){
-            root.setBackground(new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{colors.wash,colors.shade,ui.paper}));
-        }else root.setBackgroundColor(ui.paper);
-        mini.setBackgroundColor(colors!=null?colors.tint:ui.panel);
+        wallpaper.invalidateSelf();
+        progress.setBackgroundColor(appearance.accent());
+        if(network!=null)network.appearanceChanged();
         player.refreshStyle();
+        // Full-player lenses sample the wallpaper even if their own state did not change.
+        nowHeader.getChildAt(0).invalidate();
+        nowHeader.getChildAt(2).invalidate();
     }
 
     @Override public void onCreate(Bundle saved){
@@ -111,7 +112,13 @@ public final class MainActivity extends Activity {
         engine.attach(this);
         network=new NetworkViews(this);
         root=ui.column();
-        root.setBackgroundColor(ui.paper);
+        wallpaper=new LiquidGlass.Wallpaper(ui);
+        root.setBackground(wallpaper);
+        if(Build.VERSION.SDK_INT>=30){
+            getWindow().setStatusBarColor(Color.TRANSPARENT);
+            getWindow().setNavigationBarColor(Color.TRANSPARENT);
+            getWindow().setNavigationBarContrastEnforced(false);
+        }
         root.setFocusableInTouchMode(true);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
         if(Build.VERSION.SDK_INT>=30){
@@ -120,17 +127,25 @@ public final class MainActivity extends Activity {
                 Insets safe=insets.getInsets(WindowInsets.Type.systemBars()|
                     WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
                 view.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+                boolean visible=insets.isVisible(WindowInsets.Type.ime());
+                if(keyboard!=visible&&navigation!=null){
+                    keyboard=visible;
+                    updateBars();
+                }
                 return WindowInsets.CONSUMED;
             });
         }
         int height=getResources().getConfiguration().screenHeightDp;
         int pageWidth=getResources().getConfiguration().screenWidthDp>800?dp(800):-1;
+        smallHeight=height<510;
         appHeader=header();
-        root.addView(appHeader,pageWidth,dp(height<510?50:height<720?60:70));
+        root.addView(appHeader,pageWidth,dp(smallHeight?46:height<720?54:62));
         content=new FrameLayout(this);
         root.addView(content,new LinearLayout.LayoutParams(pageWidth,0,1));
         mini=miniPlayer();
-        root.addView(mini,-1,dp(height<510?54:height<720?62:72));
+        navigation=navbar();
+        root.addView(mini,dock(pageWidth,smallHeight?48:58,smallHeight?4:8));
+        root.addView(navigation,dock(pageWidth,smallHeight?46:60,smallHeight?4:10));
         player=new PlayerView(this);
         library=new SongLibrary(this);
         setContentView(root);
@@ -140,6 +155,7 @@ public final class MainActivity extends Activity {
             OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::handleBack);
         previous=saved==null?"player":saved.getString("previous","player");
         if(saved!=null){
+            statsBack=saved.getString("statsBack","library");
             lyricTarget=saved.getString("lyricTarget","");
             player.showLyrics(saved.getBoolean("lyrics"));
         }
@@ -148,7 +164,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onSaveInstanceState(Bundle saved){
         super.onSaveInstanceState(saved);saved.putString("page",page);saved.putString("previous",previous);
-        saved.putString("lyricTarget",lyricTarget);saved.putBoolean("lyrics",player.showingLyrics());
+        saved.putString("statsBack",statsBack);saved.putString("lyricTarget",lyricTarget);saved.putBoolean("lyrics",player.showingLyrics());
     }
     private void applySystemBars(){
         if(Build.VERSION.SDK_INT>=30){
@@ -162,22 +178,49 @@ public final class MainActivity extends Activity {
             getWindow().getDecorView().setSystemUiVisibility(flags);
         }
     }
-    private LinearLayout header(){
-        LinearLayout row=ui.row();row.setPadding(side(),dp(3),side()-dp(9),0);
+    private LinearLayout.LayoutParams dock(int width,int height,int bottom){
+        int inset=dp(10);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(width<0?width:width-2*inset,dp(height));
+        lp.setMargins(inset,0,inset,dp(bottom));
+        return lp;
+    }
+    private FrameLayout header(){
+        FrameLayout header=new FrameLayout(this);
+        nowHeader=ui.row();
+        nowHeader.setPadding(side(),0,side(),0);
+        View dismiss=ui.icon("down","Cerrar reproductor",()->{
+            if(player.showingLyrics())player.showLyrics(false);
+            else go("library");
+        });
+        dismiss.setBackground(ui.lens(24));nowHeader.addView(dismiss);
+        heading=ui.label("SONANDO AHORA",11);
+        heading.setLetterSpacing(.12f);heading.setGravity(Gravity.CENTER);heading.setTypeface(ui.press);
+        ui.single(heading);nowHeader.addView(heading,new LinearLayout.LayoutParams(0,-1,1));
+        View options=ui.imageButton("settings","Ajustes",44,21,false,()->go("settings"));
+        options.setBackground(ui.lens(24));nowHeader.addView(options);
+        header.addView(nowHeader,-1,-1);
+
+        LinearLayout row=browseHeader=ui.row();
+        row.setPadding(side(),0,side(),0);
         boolean small=getResources().getConfiguration().screenWidthDp<380;
-        brand=ui.label("SURCO",small?14:16);
-        brand.setTypeface(ui.press);brand.setLetterSpacing(-.045f);brand.setOnClickListener(v->go("player"));
-        brand.setPadding(0,dp(4),dp(small?10:16),0);row.addView(brand,-2,-1);
+        LinearLayout mark=ui.row();
+        mark.setOnClickListener(v->go("player"));
+        mark.setContentDescription("Surco, abrir reproductor");
+        mark.addView(new Logo(this,ui.ink),dp(28),dp(28));
+        TextView brand=ui.title("surco",25);
+        brand.setLetterSpacing(-.065f);brand.setTypeface(ui.press);
+        brand.setPadding(dp(5),0,dp(small?9:15),0);mark.addView(brand,-2,-1);
+        row.addView(mark,-2,-1);
         LinearLayout pill=ui.row();
-        pill.setBackground(ui.shape(ui.dark?ui.field:ui.paper,40,ui.ink,1.6f));
+        pill.setBackground(ui.glass(32));
         pill.setPadding(dp(4),0,dp(7),0);
         ImageView glass=ui.imageButton("search","Buscar",29,16,false,()->{
             search.requestFocus();getSystemService(InputMethodManager.class).showSoftInput(search,0);
         });
         pill.addView(glass);
         search=new EditText(this);search.setSingleLine(true);search.setBackground(null);
-        search.setTextSize(getResources().getConfiguration().screenWidthDp<355?10:11);
-        search.setTypeface(ui.bold);search.setHint(small?"Buscar":"Canción o artista");
+        search.setTextSize(getResources().getConfiguration().screenWidthDp<355?12:13);
+        search.setTypeface(ui.medium);search.setHint(small?"Buscar":"Canción o artista");
         search.setHintTextColor(ui.muted);search.setTextColor(ui.ink);
         search.setPadding(0,0,0,0);
         search.setFilters(new InputFilter[]{new InputFilter.LengthFilter(160)});
@@ -193,31 +236,85 @@ public final class MainActivity extends Activity {
             }
         });
         pill.addView(search,new LinearLayout.LayoutParams(0,-1,1));
-        row.addView(pill,new LinearLayout.LayoutParams(0,dp(33),1));
+        row.addView(pill,new LinearLayout.LayoutParams(0,dp(40),1));
         row.addView(new Space(this),dp(8),1);
-        row.addView(ui.icon("settings","Ajustes",()->go("settings")));
-        return row;
+        headerAction=ui.imageButton("queue","Cola",44,21,false,()->go(page.equals("queue")?"settings":"queue"));
+        headerAction.setBackground(ui.glass(25));
+        row.addView(headerAction);
+        header.addView(browseHeader,-1,-1);
+        return header;
+    }
+    private static final class Logo extends View{
+        private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path mark=new Path();
+        Logo(Context host,int color){
+            super(host);
+            mark.moveTo(2,11);mark.cubicTo(4,4,10,1,17,4);
+            mark.moveTo(7,20);mark.cubicTo(14,23,20,20,22,13);
+            mark.moveTo(3,16);mark.cubicTo(9,18,11,7,21,9);
+            mark.moveTo(5,11);mark.cubicTo(10,11,11,5,18,5);
+            mark.moveTo(6,19);mark.cubicTo(13,19,14,12,19,12);
+            pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(2.8f);
+            pen.setStrokeCap(Paint.Cap.ROUND);pen.setColor(color);
+        }
+        @Override protected void onDraw(Canvas canvas){
+            canvas.save();
+            canvas.scale(getWidth()/24f,getHeight()/24f);
+            canvas.drawPath(mark,pen);canvas.restore();
+        }
+    }
+    private LinearLayout navbar(){
+        LinearLayout bar=ui.row();
+        bar.setBackground(ui.glass(36));
+        bar.setPadding(dp(4),dp(4),dp(4),dp(4));
+        String[] names={"Biblioteca","Estadísticas","Descargas","Ajustes"};
+        String[] icons={"library","levels","download","settings"};
+        for(int i=0;i<routes.length;i++){
+            String id=routes[i];
+            LinearLayout tab=smallHeight?ui.row():ui.column();
+            tab.setGravity(Gravity.CENTER);
+            tab.setContentDescription(names[i]);
+            tab.setOnClickListener(v->{hideKeys();go(id);});
+            tab.setFocusable(true);
+            ImageView icon=ui.imageButton(icons[i],"",24,19,false,null);
+            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            tab.addView(icon);
+            TextView title=ui.label(names[i],11);
+            title.setTypeface(ui.bold);title.setGravity(Gravity.CENTER);
+            title.setSingleLine(true);title.setHorizontallyScrolling(false);
+            title.setAutoSizeTextTypeUniformWithConfiguration(8,smallHeight?12:11,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            if(smallHeight)title.setPadding(dp(3),0,0,0);
+            tab.addView(title,smallHeight?-2:-1,dp(17));
+            bar.addView(tab,new LinearLayout.LayoutParams(0,-1,1));
+        }
+        return bar;
     }
     private FrameLayout miniPlayer(){
-        FrameLayout box=new FrameLayout(this);box.setBackgroundColor(ui.panel);
-        LinearLayout row=ui.row();row.setPadding(side(),0,Math.max(dp(6),side()-dp(10)),0);
+        FrameLayout box=new FrameLayout(this);box.setBackground(ui.glass(36));box.setClipToOutline(true);
+        LinearLayout row=ui.row();row.setPadding(dp(9),0,dp(6),0);
         LinearLayout song=ui.row();song.setOnClickListener(v->go("player"));
         song.setOnLongClickListener(v->{go("queue");return true;});
-        cover=new ImageView(this);song.addView(cover,dp(43),dp(43));
+        cover=new ImageView(this);song.addView(cover,dp(40),dp(40));
         LinearLayout labels=ui.column();labels.setGravity(Gravity.CENTER_VERTICAL);
         labels.setPadding(dp(9),0,dp(2),0);
-        miniTitle=ui.title("Surco",22);miniArtist=ui.label("Opus",11);
+        miniTitle=ui.title("Surco",15);miniArtist=ui.label("Opus",12);
         ui.single(miniTitle);ui.single(miniArtist);miniArtist.setTextColor(ui.muted);
         labels.addView(miniTitle,-1,-2);labels.addView(miniArtist,-1,-2);
         song.addView(labels,new LinearLayout.LayoutParams(0,-1,1));
         row.addView(song,new LinearLayout.LayoutParams(0,-1,1));
-        miniPlay=ui.imageButton("play","Reproducir",48,23,false,()->playAction("toggle"));
+        miniPlay=ui.imageButton("play","Reproducir",40,20,true,()->playAction("toggle"));
+        miniPlay.setBackground(ui.shape(ui.ink,24,0,0));
         row.addView(miniPlay);
-        row.addView(ui.imageButton("next","Siguiente",48,23,false,()->playAction("next")));
+        row.addView(new Space(this),dp(5),1);
+        ImageView skip=ui.imageButton("next","Siguiente",40,19,false,()->playAction("next"));
+        skip.setBackground(ui.shape(ui.panel,24,0,0));row.addView(skip);
         box.addView(row,-1,-1);
-        View line=new View(this);line.setBackgroundColor(ui.line);box.addView(line,-1,1);
+
         progress=new View(this);progress.setBackgroundColor(ui.ink);progress.setPivotX(0);
-        progress.setScaleX(0);box.addView(progress,-1,dp(1.6f));
+        progress.setScaleX(0);
+        FrameLayout.LayoutParams line=new FrameLayout.LayoutParams(-1,dp(1.5f),Gravity.BOTTOM);
+        line.setMargins(dp(29),0,dp(29),0);
+        box.addView(progress,line);
         return box;
     }
     private void hideKeys(){
@@ -225,18 +322,38 @@ public final class MainActivity extends Activity {
         root.requestFocus();
     }
     void readingLyrics(boolean reading){
-        appHeader.setVisibility(page.equals("player")&&reading?View.GONE:View.VISIBLE);
+        boolean playerOpen=page.equals("player");
+        nowHeader.setVisibility(playerOpen?View.VISIBLE:View.GONE);
+        browseHeader.setVisibility(playerOpen?View.GONE:View.VISIBLE);
+        heading.setText(reading?"LETRA":"SONANDO AHORA");
+        nowHeader.getChildAt(0).setContentDescription(reading?"Ocultar letra":"Cerrar reproductor");
+        wallpaper.player(playerOpen&&!reading);
+        boolean queueOpen=page.equals("queue");
+        headerAction.setImageBitmap(ui.asset(queueOpen?"settings":"queue"));
+        headerAction.setContentDescription(queueOpen?"Ajustes":"Cola de reproducción");
+        updateBars();
+    }
+    private void updateBars(){
+        boolean playerOpen=page.equals("player");
+        mini.setVisibility(playerOpen||page.equals("settings")||keyboard?View.GONE:View.VISIBLE);
+        navigation.setVisibility(playerOpen||keyboard?View.GONE:View.VISIBLE);
+        for(int i=0;i<routes.length;i++){
+            View tab=navigation.getChildAt(i);
+            boolean active=routes[i].equals(page);
+            tab.setSelected(active);
+            tab.setBackground(active?ui.shape(ui.panel,34,0,0):null);
+        }
     }
     void go(String dest){
         if("back".equals(dest))dest=previous;
         if(dest.equals(page))return;
         if("settings".equals(dest)&&!page.isEmpty()&&!"stats".equals(page))previous=page;
+        if("stats".equals(dest)&&!page.isEmpty())statsBack=page;
         if(!dest.equals("library")||!search.hasFocus())hideKeys();
         page=dest;
         content.removeAllViews();
         boolean playingView=page.equals("player");
         readingLyrics(player.showingLyrics());
-        mini.setVisibility(playingView||page.equals("settings")?View.GONE:View.VISIBLE);
         if(playingView){content.addView(player,-1,-1);player.update(state,current);}
         else if(page.equals("stats")){
             if(listening==null)listening=new ListeningView(this);
@@ -261,7 +378,7 @@ public final class MainActivity extends Activity {
     }
     void reset(){setSearch("");send("filter","query","","filter","all");}
     void showDownloads(){setSearch("");send("filter","query","","filter","downloads");go("library");}
-    private JSONObject find(String id){
+    JSONObject find(String id){
         JSONArray a=state.optJSONArray("tracks");
         if(a!=null)for(int i=0;i<a.length();i++){
             JSONObject song=a.optJSONObject(i);
@@ -401,7 +518,7 @@ public final class MainActivity extends Activity {
     private void handleBack(){
         if(search.hasFocus()){hideKeys();return;}
         if(page.equals("settings"))go(previous);
-        else if(page.equals("stats"))go("settings");
+        else if(page.equals("stats"))go(statsBack);
         else if(page.equals("queue"))go("player");
         else if(page.equals("library")&&search.length()>0)reset();
         else if(page.equals("player")&&player.showingLyrics())player.backFromLyrics();
